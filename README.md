@@ -140,7 +140,7 @@ temporary.*
 
 ### Offline, with mock models (no key)
 
-Needs Node 20.9+ and npm. The defaults in `.env.example` (`AI_MOCK=1`,
+Needs Node 22.12+ (the 22 line) and npm. The defaults in `.env.example` (`AI_MOCK=1`,
 `DATA_BACKEND=memory`) run the whole loop with no key and no paid calls. Mock pins are
 always the same few things, and a mock scene is a collage of the cut-outs.
 

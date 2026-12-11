@@ -79,7 +79,7 @@ const envFile = opt["env-file"] ?? process.env.SHOWCASE_ENV_FILE;
 
 function loadEnvFile() {
   if (!envFile) die("a live command needs the operator's env file: pass --env-file or set SHOWCASE_ENV_FILE");
-  if (typeof process.loadEnvFile !== "function") die("this Node cannot load an env file; use Node 20.12 or newer");
+  if (typeof process.loadEnvFile !== "function") die("this Node cannot load an env file; use Node 22.12 or a later 22.x");
   process.loadEnvFile(path.resolve(envFile));
 }
 
