@@ -1,5 +1,20 @@
+import type { NextConfig } from "next";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import nextConfig from "../../next.config";
+
+/**
+ * App Hosting's build adapter swaps next.config.ts for a generated
+ * file with no typed default export, and `next build` type-checks this
+ * test against it (Next 16 no longer skips *.test.* files). The
+ * specifier sits in a variable so the checker never resolves it: the
+ * hosted build passes, vitest still loads the real file, and the cast
+ * keeps the config typed.
+ */
+const CONFIG_MODULE = "../../next.config";
+
+async function loadNextConfig(): Promise<NextConfig> {
+  const loaded: { default: NextConfig } = await import(/* @vite-ignore */ CONFIG_MODULE);
+  return loaded.default;
+}
 
 /**
  * PIN-116 guard: tracing a file from ./public pre-creates
@@ -8,7 +23,8 @@ import nextConfig from "../../next.config";
  * image 404s in the hosted app. Server-read assets live under src/.
  */
 describe("next.config tracing (PIN-116)", () => {
-  it("never traces files from public/ into the server bundle", () => {
+  it("never traces files from public/ into the server bundle", async () => {
+    const nextConfig = await loadNextConfig();
     const includes = Object.values(nextConfig.outputFileTracingIncludes ?? {}).flat();
     expect(includes.length).toBeGreaterThan(0);
     for (const glob of includes) {
@@ -26,8 +42,7 @@ describe("next.config rewrites (PIN-163)", () => {
   async function rewritesWith(env: Record<string, string>) {
     vi.resetModules();
     for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
-    const { default: fresh } = await import("../../next.config");
-    return fresh.rewrites?.();
+    return (await loadNextConfig()).rewrites?.();
   }
 
   it("flag off or link-only: no rewrites", async () => {
@@ -68,8 +83,7 @@ describe("next.config headers (PIN-212)", () => {
   async function configWith(env: Record<string, string> = {}) {
     vi.resetModules();
     for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
-    const { default: fresh } = await import("../../next.config");
-    return fresh;
+    return loadNextConfig();
   }
 
   const byKey = (list: { key: string; value: string }[]) =>
