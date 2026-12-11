@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { emptyBoardCounters, type Element, type Participant, type Scene } from "../domain/board";
 import { InMemoryBoardRepository } from "../domain/board-repository";
 import { InMemoryReportStore } from "../domain/report-store";
@@ -51,7 +51,7 @@ async function harness() {
   return { boards, store, reports, policy, deps };
 }
 
-function loggedEvents(spy: ReturnType<typeof vi.spyOn>): Record<string, unknown>[] {
+function loggedEvents(spy: MockInstance<typeof console.log>): Record<string, unknown>[] {
   return spy.mock.calls.map((call) => JSON.parse(String(call[0])) as Record<string, unknown>);
 }
 
