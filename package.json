@@ -36,7 +36,7 @@
     "@meta-sam/parser": "^0.1.0",
     "@tanstack/react-query": "^5.108.4",
     "firebase": "^13.4.0",
-    "firebase-admin": "^13.10.0",
+    "firebase-admin": "^14.6.0",
     "next": "^16.4.5",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
