@@ -159,7 +159,8 @@ Set a shell variable once: `P=moriacrew-pinned-prod`.
      ```
      and open the PR from that branch into `main`.
 3. CI green and Bugbot triaged → Robin merges with **Squash and
-   merge** (the only method the ruleset allows).
+   merge** (the only method the ruleset allows). The weekly upkeep
+   run merges its own promotions ([`21-upkeep.md`](21-upkeep.md) §3).
 4. Watch the build: Firebase console → App Hosting → `pinned-web`
    (prod) → Rollouts. Then confirm the running revision picked up
    `runConfig`:
