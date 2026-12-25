@@ -21,7 +21,10 @@ dropped (Oct 28); its docs are in `docs/archive/` — do not apply them.
    written dismissal. Medium+ security findings block merge.
    **Never merge to `main`** without Robin; promotion is a separate
    promotion PR into `main` (squash only, per the `Protect main`
-   ruleset) after a hosted dev smoke (`docs/DEPLOY.md` §5).
+   ruleset) after a hosted dev smoke (`docs/DEPLOY.md` §5). One
+   standing exception (operator decision, Dec 25): the scheduled weekly upkeep run
+   merges its own promotion under the gates and stop rules of
+   `docs/21-upkeep.md`. It covers no other task or session.
 3. **AI behind the gateway.** All model calls go through the six
    capability ports in `src/gateway/index.ts` (`ElementNamer`,
    `Segmenter`, `SceneComposer`, `ChipSuggester`, `TapNamer`,
@@ -133,4 +136,5 @@ dropped (Oct 28); its docs are in `docs/archive/` — do not apply them.
 `docs/13` sign-in · `docs/14` look and kit · `docs/15` Board Plus and
 makes · `docs/16` AI pricing, budget, logs · `docs/17` landing
 showcase sets · `docs/18` languages · `docs/19` Meta models ·
-`docs/DEPLOY.md` environments and promotion.
+`docs/21-upkeep.md` weekly upkeep · `docs/DEPLOY.md` environments and
+promotion.

@@ -18,7 +18,7 @@
  * AI_MOCK=1; ONE live scene when the target is live — see cost
  * note printed to stderr).
  *
- * Reset semantics: there is no delete API, so every run creates a
+ * Reset semantics: without --check every run creates a
  * NEW board with the same title marker and (on a deterministic
  * target) the same counts. "Reset" = run again and repoint
  * DEMO_BOARD_SLUG / the Linear evidence note to the new slug.
@@ -37,6 +37,20 @@
  * stdout line `FIRST_SCENE_SECONDS=...` (wall clock: first board
  * load -> join -> scene ready). This makes one real scene on the
  * target board.
+ *
+ * Live AI check (PIN-292, docs/21-upkeep.md):
+ *
+ *   SEED_BASE_URL=https://dev.pinneds.com npm run seed:demo -- --check
+ *
+ * Same pass (2 photos, 1 scene), then the board is deleted, also when
+ * a step failed. A collage is a FAILURE here: the app falls back to one
+ * when Muse Image fails or the budget is used up, and still marks the
+ * scene ready. Prints one stdout line and never the slug:
+ *   AI_CHECK=ok            the live models answered (exit 0)
+ *   AI_CHECK=failed        they did not, or the site is broken (exit 1)
+ *   AI_CHECK=no-allowance  this address used up its free boards on the
+ *                          site (Policy credits.starterBoardsPerMaker per
+ *                          starterMakerWindowMs): nothing proven (exit 3)
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -46,6 +60,8 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const BASE = (process.env.SEED_BASE_URL || "http://localhost:3000").replace(/\/$/, "");
 const POLL_MS = Number(process.env.SEED_POLL_MS || 2000);
 const TIMEOUT_MS = Number(process.env.SEED_TIMEOUT_MS || 240_000);
+const UPLOAD_BACKOFF_MS = Number(process.env.SEED_UPLOAD_BACKOFF_MS || 2000); // Policy uploadRetryBackoffMs
+const UPLOAD_TRIES = 6;
 
 // Mirrors src/domain/demo-seed.ts (PIN-73) — keep in sync.
 const DEMO_BOARD_TITLE = "Pinneds demo board (seeded, synthetic)";
@@ -81,7 +97,13 @@ async function api(path, { method = "GET", cookie, json, form } = {}) {
   return { res, body };
 }
 
+/** The site refused for a used-up free allowance: says nothing about the models. */
+class NoAllowanceError extends Error {}
+// Server codes: src/domain/free-photos.ts, src/domain/makes-ui.ts.
+const ALLOWANCE_CODES = new Set(["free_photos_used", "credits_pool_empty"]);
+
 function fail(step, status, body) {
+  if (ALLOWANCE_CODES.has(body?.code)) throw new NoAllowanceError(`${step}: ${body.code}`);
   throw new Error(`${step} failed: HTTP ${status} ${body?.error ?? ""}`.trim());
 }
 
@@ -135,9 +157,18 @@ async function uploadAndPin(slug, cookie, photoPath) {
   const abs = join(REPO_ROOT, photoPath);
   if (!existsSync(abs)) throw new Error(`fixture photo missing: ${photoPath}`);
   const bytes = readFileSync(abs);
-  const form = new FormData();
-  form.append("photo", new Blob([bytes], { type: "image/jpeg" }), photoPath.split("/").pop());
-  const up = await api(`/api/boards/${slug}/photos`, { method: "POST", cookie, form });
+  // A 429 without a code means a busy instance or a rate limit. Each try counts
+  // against 30 uploads per board in 10 minutes (src/server/rate-limit.ts), so the
+  // wait doubles: 6 tries over 62 s per photo, longer than three slow cuts.
+  let up;
+  for (let wait = UPLOAD_BACKOFF_MS, tries = 1; ; wait *= 2, tries++) {
+    const form = new FormData();
+    form.append("photo", new Blob([bytes], { type: "image/jpeg" }), photoPath.split("/").pop());
+    up = await api(`/api/boards/${slug}/photos`, { method: "POST", cookie, form });
+    if (up.res.status !== 429 || up.body.code || tries === UPLOAD_TRIES) break;
+    log(`upload busy, trying again in ${wait / 1000}s`);
+    await sleep(wait);
+  }
   if (!up.res.ok) fail("photo upload", up.res.status, up.body);
   const jobId = up.body.job?.id;
   if (!jobId) throw new Error("photo upload returned no job id");
@@ -198,7 +229,14 @@ async function boardCounts(slug) {
   };
 }
 
-async function seed(withScene) {
+/** Deletes the check's board with the host cookie its creation returned. */
+async function deleteBoard(slug, hostCookie) {
+  const { res, body } = await api(`/api/boards/${slug}`, { method: "DELETE", cookie: hostCookie });
+  if (res.status !== 204) fail("delete check board", res.status, body);
+  log("check board deleted");
+}
+
+async function seed(withScene, check = false) {
   log(`target ${BASE}`);
   const health = await api("/api/health");
   if (!health.res.ok) fail("health check", health.res.status, health.body);
@@ -212,15 +250,40 @@ async function seed(withScene) {
   const slug = created.body.board?.slug;
   if (!slug) throw new Error("create board returned no slug");
   log("board created (slug withheld from logs)");
+  if (!check) return fillBoard(slug, withScene, false);
+  const hostCookie = cookieFrom(created.res);
+  let problem = null;
+  try {
+    await fillBoard(slug, true, true);
+  } catch (error) {
+    problem = error;
+  }
+  try {
+    await deleteBoard(slug, hostCookie);
+  } catch (error) {
+    // The first problem is the one to report; a leftover board is still worth a line.
+    log("the check board was NOT deleted");
+    problem ??= error;
+  }
+  if (problem) throw problem;
+  console.log("AI_CHECK=ok");
+}
 
+async function fillBoard(slug, withScene, check) {
   let firstCookie = null;
-  const allElementIds = [];
+  const joined = [];
   for (const plan of DEMO_PARTICIPANTS) {
     const { cookie } = await joinBoard(slug, plan.displayName);
     firstCookie ??= cookie;
     log(`joined ${plan.displayName}`);
-    allElementIds.push(...(await uploadAndPin(slug, cookie, plan.photoPath)));
+    // A seeded board keeps its fixed order: join, photo, join, photo.
+    if (check) joined.push({ cookie, photoPath: plan.photoPath });
+    else await uploadAndPin(slug, cookie, plan.photoPath);
   }
+  // The check cuts both photos at once, and settles both before its board is deleted.
+  const uploads = await Promise.allSettled(joined.map((j) => uploadAndPin(slug, j.cookie, j.photoPath)));
+  const failedUpload = uploads.find((u) => u.status === "rejected");
+  if (failedUpload) throw failedUpload.reason;
 
   if (withScene) {
     log(
@@ -232,6 +295,12 @@ async function seed(withScene) {
     const scene = await makeScene(slug, firstCookie, ids, DEMO_SCENE_PROMPT);
     log(`scene status=${scene?.status} kind=${scene?.kind ?? "ai"}`);
     if (scene?.status !== "ready") throw new Error(`demo scene not ready: ${scene?.status}`);
+    if (check && scene.kind === "collage" && scene.collageReason === "pool_empty") {
+      throw new NoAllowanceError("scene: free creations used up");
+    }
+    if (check && scene.kind === "collage") {
+      throw new Error(`the scene fell back to a collage (${scene.collageReason ?? "no reason given"}): Muse Image did not answer`);
+    }
   } else {
     log("scene step skipped (--no-scene / SEED_SCENE=0)");
   }
@@ -241,6 +310,7 @@ async function seed(withScene) {
     `counts participants=${counts.participants} pinnedPins=${counts.pinnedPins} ` +
       `elements=${counts.elements} readyScenes=${counts.readyScenes}`,
   );
+  if (check) return;
   log("record the slug below in Linear / DEMO_BOARD_SLUG — never commit it");
   // The ONLY stdout line, and the only place the slug is printed.
   console.log(`DEMO_BOARD_SLUG=${slug}`);
@@ -267,6 +337,7 @@ async function timeFirstScene(slug) {
 
 const args = process.argv.slice(2);
 const timeIdx = args.indexOf("--time-first-scene");
+const check = args.includes("--check");
 const withScene = !args.includes("--no-scene") && process.env.SEED_SCENE !== "0";
 
 try {
@@ -275,9 +346,12 @@ try {
     if (!slug) throw new Error("--time-first-scene needs a board slug argument");
     await timeFirstScene(slug);
   } else {
-    await seed(withScene);
+    await seed(withScene, check);
   }
 } catch (error) {
   console.error("[seed] FAILED:", error instanceof Error ? error.message : String(error));
-  process.exit(1);
+  const noAllowance = error instanceof NoAllowanceError;
+  if (check) console.log(noAllowance ? "AI_CHECK=no-allowance" : "AI_CHECK=failed");
+  // Not process.exit(): on Windows it can crash Node while connections are closing.
+  process.exitCode = check && noAllowance ? 3 : 1;
 }
