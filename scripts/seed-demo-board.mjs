@@ -60,6 +60,8 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const BASE = (process.env.SEED_BASE_URL || "http://localhost:3000").replace(/\/$/, "");
 const POLL_MS = Number(process.env.SEED_POLL_MS || 2000);
 const TIMEOUT_MS = Number(process.env.SEED_TIMEOUT_MS || 240_000);
+const UPLOAD_BACKOFF_MS = Number(process.env.SEED_UPLOAD_BACKOFF_MS || 2000); // Policy uploadRetryBackoffMs
+const UPLOAD_TRIES = 6;
 
 // Mirrors src/domain/demo-seed.ts (PIN-73) — keep in sync.
 const DEMO_BOARD_TITLE = "Pinneds demo board (seeded, synthetic)";
@@ -155,13 +157,18 @@ async function uploadAndPin(slug, cookie, photoPath) {
   const abs = join(REPO_ROOT, photoPath);
   if (!existsSync(abs)) throw new Error(`fixture photo missing: ${photoPath}`);
   const bytes = readFileSync(abs);
-  // A 429 without a code means the instance is busy cutting: wait and try again.
-  const up = await pollUntil("photo upload", async () => {
+  // A 429 without a code means a busy instance or a rate limit. Each try counts
+  // against 30 uploads per board in 10 minutes (src/server/rate-limit.ts), so the
+  // wait doubles: 6 tries over 62 s per photo, longer than three slow cuts.
+  let up;
+  for (let wait = UPLOAD_BACKOFF_MS, tries = 1; ; wait *= 2, tries++) {
     const form = new FormData();
     form.append("photo", new Blob([bytes], { type: "image/jpeg" }), photoPath.split("/").pop());
-    const sent = await api(`/api/boards/${slug}/photos`, { method: "POST", cookie, form });
-    return { done: !(sent.res.status === 429 && !sent.body.code), value: sent };
-  });
+    up = await api(`/api/boards/${slug}/photos`, { method: "POST", cookie, form });
+    if (up.res.status !== 429 || up.body.code || tries === UPLOAD_TRIES) break;
+    log(`upload busy, trying again in ${wait / 1000}s`);
+    await sleep(wait);
+  }
   if (!up.res.ok) fail("photo upload", up.res.status, up.body);
   const jobId = up.body.job?.id;
   if (!jobId) throw new Error("photo upload returned no job id");
