@@ -46,7 +46,9 @@ Each step must pass before the next. A result that cannot be read counts as fail
    resolved. Then squash-merge, pinned to the checked commit.
 2. **The dev site.** The check run `App Hosting - Rollout (moriacrew-pinned-dev/…)` on the
    merged commit is `success`; the smoke in [`DEPLOY.md`](DEPLOY.md) §5 matches; the landing,
-   `/new` and `/models` load at phone width without console errors; and one live pass works:
+   `/new` and `/models` load at phone width with their pictures (give the landing a few
+   seconds, it animates in) and no console error other than the 401 of `/api/me`, the normal
+   answer to a signed-out visitor; and one live pass works:
    ```sh
    SEED_BASE_URL=https://dev.pinneds.com npm run seed:demo -- --check   # AI_CHECK=ok
    ```
