@@ -300,7 +300,11 @@ console.log("\n## COULD NOT CHECK");
 console.log(failed.length ? failed.map((f) => `- ${f}`).join("\n") : "- nothing: every check ran");
 console.log(out.join("\n"));
 
-if (savePath) {
+if (savePath && saved === null && failed.some((f) => f.startsWith("Saved state"))) {
+  // Writing now would drop last week's lines and hide what changed since.
+  console.error("state NOT saved: last week's state could not be read");
+  process.exitCode = 1;
+} else if (savePath) {
   // A page that could not be read keeps its old lines, so its changes still show next week.
   const now = new Map(baseline);
   for (const p of pages.filter(Boolean)) now.set(p.key, p.hashes);

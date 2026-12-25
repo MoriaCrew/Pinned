@@ -45,8 +45,12 @@
  * Same pass (2 photos, 1 scene), then the board is deleted, also when
  * a step failed. A collage is a FAILURE here: the app falls back to one
  * when Muse Image fails or the budget is used up, and still marks the
- * scene ready. Prints one stdout line, `AI_CHECK=ok` or `AI_CHECK=failed`,
- * and never the slug.
+ * scene ready. Prints one stdout line and never the slug:
+ *   AI_CHECK=ok            the live models answered (exit 0)
+ *   AI_CHECK=failed        they did not, or the site is broken (exit 1)
+ *   AI_CHECK=no-allowance  this address used up its free boards on the
+ *                          site (Policy credits.starterBoardsPerMaker per
+ *                          starterMakerWindowMs): nothing proven (exit 3)
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -91,7 +95,13 @@ async function api(path, { method = "GET", cookie, json, form } = {}) {
   return { res, body };
 }
 
+/** The site refused for a used-up free allowance: says nothing about the models. */
+class NoAllowanceError extends Error {}
+// Server codes: src/domain/free-photos.ts, src/domain/makes-ui.ts.
+const ALLOWANCE_CODES = new Set(["free_photos_used", "credits_pool_empty"]);
+
 function fail(step, status, body) {
+  if (ALLOWANCE_CODES.has(body?.code)) throw new NoAllowanceError(`${step}: ${body.code}`);
   throw new Error(`${step} failed: HTTP ${status} ${body?.error ?? ""}`.trim());
 }
 
@@ -145,9 +155,13 @@ async function uploadAndPin(slug, cookie, photoPath) {
   const abs = join(REPO_ROOT, photoPath);
   if (!existsSync(abs)) throw new Error(`fixture photo missing: ${photoPath}`);
   const bytes = readFileSync(abs);
-  const form = new FormData();
-  form.append("photo", new Blob([bytes], { type: "image/jpeg" }), photoPath.split("/").pop());
-  const up = await api(`/api/boards/${slug}/photos`, { method: "POST", cookie, form });
+  // A 429 without a code means the instance is busy cutting: wait and try again.
+  const up = await pollUntil("photo upload", async () => {
+    const form = new FormData();
+    form.append("photo", new Blob([bytes], { type: "image/jpeg" }), photoPath.split("/").pop());
+    const sent = await api(`/api/boards/${slug}/photos`, { method: "POST", cookie, form });
+    return { done: !(sent.res.status === 429 && !sent.body.code), value: sent };
+  });
   if (!up.res.ok) fail("photo upload", up.res.status, up.body);
   const jobId = up.body.job?.id;
   if (!jobId) throw new Error("photo upload returned no job id");
@@ -231,28 +245,37 @@ async function seed(withScene, check = false) {
   log("board created (slug withheld from logs)");
   if (!check) return fillBoard(slug, withScene, false);
   const hostCookie = cookieFrom(created.res);
+  let problem = null;
   try {
     await fillBoard(slug, true, true);
-  } finally {
-    await deleteBoard(slug, hostCookie);
+  } catch (error) {
+    problem = error;
   }
+  try {
+    await deleteBoard(slug, hostCookie);
+  } catch (error) {
+    // The first problem is the one to report; a leftover board is still worth a line.
+    log("the check board was NOT deleted");
+    problem ??= error;
+  }
+  if (problem) throw problem;
   console.log("AI_CHECK=ok");
 }
 
 async function fillBoard(slug, withScene, check) {
   let firstCookie = null;
-  const uploads = [];
+  const joined = [];
   for (const plan of DEMO_PARTICIPANTS) {
     const { cookie } = await joinBoard(slug, plan.displayName);
     firstCookie ??= cookie;
     log(`joined ${plan.displayName}`);
-    const upload = uploadAndPin(slug, cookie, plan.photoPath);
-    // The check cuts both photos at once; a seeded board keeps its fixed order.
-    if (check) uploads.push(upload);
-    else await upload;
+    // A seeded board keeps its fixed order: join, photo, join, photo.
+    if (check) joined.push({ cookie, photoPath: plan.photoPath });
+    else await uploadAndPin(slug, cookie, plan.photoPath);
   }
-  // Settle every upload before the board can be deleted, then report the first failure.
-  const failedUpload = (await Promise.allSettled(uploads)).find((u) => u.status === "rejected");
+  // The check cuts both photos at once, and settles both before its board is deleted.
+  const uploads = await Promise.allSettled(joined.map((j) => uploadAndPin(slug, j.cookie, j.photoPath)));
+  const failedUpload = uploads.find((u) => u.status === "rejected");
   if (failedUpload) throw failedUpload.reason;
 
   if (withScene) {
@@ -265,6 +288,9 @@ async function fillBoard(slug, withScene, check) {
     const scene = await makeScene(slug, firstCookie, ids, DEMO_SCENE_PROMPT);
     log(`scene status=${scene?.status} kind=${scene?.kind ?? "ai"}`);
     if (scene?.status !== "ready") throw new Error(`demo scene not ready: ${scene?.status}`);
+    if (check && scene.kind === "collage" && scene.collageReason === "pool_empty") {
+      throw new NoAllowanceError("scene: free creations used up");
+    }
     if (check && scene.kind === "collage") {
       throw new Error(`the scene fell back to a collage (${scene.collageReason ?? "no reason given"}): Muse Image did not answer`);
     }
@@ -317,6 +343,8 @@ try {
   }
 } catch (error) {
   console.error("[seed] FAILED:", error instanceof Error ? error.message : String(error));
-  if (check) console.log("AI_CHECK=failed");
-  process.exit(1);
+  const noAllowance = error instanceof NoAllowanceError;
+  if (check) console.log(noAllowance ? "AI_CHECK=no-allowance" : "AI_CHECK=failed");
+  // Not process.exit(): on Windows it can crash Node while connections are closing.
+  process.exitCode = check && noAllowance ? 3 : 1;
 }

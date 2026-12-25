@@ -52,6 +52,10 @@ Each step must pass before the next. A result that cannot be read counts as fail
    ```
    It makes a throwaway board from two synthetic photos, composes one scene and deletes the
    board. A collage counts as a failure: the app shows one when Muse Image does not answer.
+   `AI_CHECK=no-allowance` means that this address used up its free boards on the site, which
+   proves nothing either way: on dev, wait for a pass; on production, where 3 boards a week
+   are free, it is no reason to roll back when dev passed on the same files. Report it as
+   not checked.
 3. **Promotion** as in `DEPLOY.md` §4: a branch cut from `main` whose files equal `dev`'s,
    `i18n:check -- --strict`, the same three checks, squash-merge pinned to the checked commit.
    Only if every commit that `dev` has over `main` is upkeep, docs or tests. If product work is

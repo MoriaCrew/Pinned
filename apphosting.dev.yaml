@@ -76,8 +76,14 @@ env:
       - RUNTIME
   # PIN-153: enable the makes pool on dev only (PIN-151 shipped
   # credits default-off; prod keeps the default until promotion).
+  # PIN-292: 20 free boards per address and window instead of 3. The
+  # weekly upkeep proves the live models here with throwaway boards
+  # (docs/21-upkeep.md): up to 3 checks a run, plus 5 boards per
+  # model for a comparison (25 scenes as in eval T4, 5 free ones per
+  # board), and two runs can fall into one 7-day window.
+  # Spend stays bounded by AI_DAILY_BUDGET_USD above.
   - variable: POLICY_OVERRIDES_JSON
-    value: '{"credits":{"enabled":true}}'
+    value: '{"credits":{"enabled":true,"starterBoardsPerMaker":20}}'
   # PIN-199: dev turns on the translated UI (fr, es, pt-BR, de, it,
   # id) next to English. Prod stays English until Robin signs off the
   # French (docs/18-i18n.md, "Turning prod on"). Read at BUILD (a
