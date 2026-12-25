@@ -4,7 +4,8 @@ import path from "node:path";
 export default defineConfig({
   // UI kit tests render components to static HTML (PIN-97); tsconfig
   // keeps "jsx": "preserve" for Next, so vitest compiles JSX itself.
-  esbuild: { jsx: "automatic" },
+  // Vitest 5 runs on Vite 8 (oxc), which ignores the old `esbuild` option.
+  oxc: { jsx: { runtime: "automatic" } },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),
