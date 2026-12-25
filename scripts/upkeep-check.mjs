@@ -102,10 +102,12 @@ function pageText(body, isHtml) {
 const toLines = (t) => [...new Set(t.split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter((l) => l.length > 3))];
 
 await section("git fetch", () => git("fetch", "origin", "dev", "main", "--quiet"));
-// The branch does not exist before the first saved run: that is not a failure.
-const saved = await git("fetch", "origin", "+refs/heads/upkeep-state:refs/remotes/origin/upkeep-state", "--quiet")
-  .then(() => git("show", `${STATE_REF}:${STATE_FILE}`))
-  .catch(() => null);
+// No branch yet means no earlier run; a branch that cannot be read is a failure.
+const saved = await section("Saved state (vendor pages cannot be compared)", async () => {
+  if (!(await git("ls-remote", "--heads", "origin", "upkeep-state")).trim()) return null;
+  await git("fetch", "origin", "+refs/heads/upkeep-state:refs/remotes/origin/upkeep-state", "--quiet");
+  return git("show", `${STATE_REF}:${STATE_FILE}`);
+});
 const baseline = new Map();
 for (const line of (saved || "").split("\n")) {
   const [key, hash] = line.split(" ");
@@ -152,11 +154,14 @@ const [alerts, secrets, prs, ahead, auditDev, auditMain, outdated, models, spark
     }
   }),
   section("Secret scanning", () => gh(`repos/${REPO}/secret-scanning/alerts?state=open&per_page=100`, "[.[]|{n:.number,type:.secret_type_display_name}]")),
-  section("Open pull requests", async () =>
-    JSON.parse(await run("gh", ["pr", "list", "-R", REPO, "--state", "open", "--limit", "100", "--json", "number,title,author,baseRefName,isDraft,statusCheckRollup"])).map((p) => ({
-      n: p.number, by: p.author.login, base: p.baseRefName, draft: p.isDraft, title: p.title,
-      checks: p.statusCheckRollup.map((c) => `${c.name || c.context}=${(c.conclusion || c.state || c.status || "?").toLowerCase()}`).join(", ") || "no checks",
-    }))),
+  // REST only: a proxied gh login may not reach GraphQL, which `gh pr list` needs.
+  section("Open pull requests", async () => {
+    const open = await gh(`repos/${REPO}/pulls?state=open&per_page=100`, "[.[]|{n:.number,by:.user.login,base:.base.ref,draft,title,sha:.head.sha}]");
+    return Promise.all(open.map(async (p) => {
+      const runs = await gh(`repos/${REPO}/commits/${p.sha}/check-runs?per_page=100`, "[.check_runs[]|{name,status,conclusion}]");
+      return { ...p, checks: runs.map((c) => `${c.name}=${c.conclusion || c.status}`).join(", ") || "no checks" };
+    }));
+  }),
   section("dev ahead of main", async () => ({ files: (await git("diff", "--name-only", "origin/main", "origin/dev")).trim().split("\n").filter(Boolean), dev: (await git("rev-parse", "--short", "origin/dev")).trim(), main: (await git("rev-parse", "--short", "origin/main")).trim() })),
   section("npm audit (dev)", () => audit("origin/dev")),
   section("npm audit (main = prod)", () => audit("origin/main")),
@@ -282,7 +287,7 @@ for (const s of sites || []) {
 
 h("Vendor pages: lines added since the last saved state");
 for (const p of pages.filter(Boolean)) {
-  if (!p.added) { out.push(`- ${p.key}: no saved state yet`); continue; }
+  if (!p.added) { out.push(`- ${p.key}: nothing to compare with`); continue; }
   out.push(`- ${p.key}: ${p.added.length} added, ${p.removed} removed (${p.url})`);
   for (const l of p.added.slice(0, SHOWN_LINES)) out.push(`  + ${l.slice(0, 260)}`);
   if (p.added.length > SHOWN_LINES) out.push(`  ... ${p.added.length - SHOWN_LINES} more added lines NOT SHOWN: read the page itself`);
