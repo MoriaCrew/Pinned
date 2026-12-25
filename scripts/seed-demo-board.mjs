@@ -18,7 +18,7 @@
  * AI_MOCK=1; ONE live scene when the target is live — see cost
  * note printed to stderr).
  *
- * Reset semantics: there is no delete API, so every run creates a
+ * Reset semantics: without --check every run creates a
  * NEW board with the same title marker and (on a deterministic
  * target) the same counts. "Reset" = run again and repoint
  * DEMO_BOARD_SLUG / the Linear evidence note to the new slug.
@@ -37,6 +37,16 @@
  * stdout line `FIRST_SCENE_SECONDS=...` (wall clock: first board
  * load -> join -> scene ready). This makes one real scene on the
  * target board.
+ *
+ * Live AI check (PIN-292, docs/21-upkeep.md):
+ *
+ *   SEED_BASE_URL=https://dev.pinneds.com npm run seed:demo -- --check
+ *
+ * Same pass (2 photos, 1 scene), then the board is deleted, also when
+ * a step failed. A collage is a FAILURE here: the app falls back to one
+ * when Muse Image fails or the budget is used up, and still marks the
+ * scene ready. Prints one stdout line, `AI_CHECK=ok` or `AI_CHECK=failed`,
+ * and never the slug.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -198,7 +208,14 @@ async function boardCounts(slug) {
   };
 }
 
-async function seed(withScene) {
+/** Deletes the check's board with the host cookie its creation returned. */
+async function deleteBoard(slug, hostCookie) {
+  const { res, body } = await api(`/api/boards/${slug}`, { method: "DELETE", cookie: hostCookie });
+  if (res.status !== 204) fail("delete check board", res.status, body);
+  log("check board deleted");
+}
+
+async function seed(withScene, check = false) {
   log(`target ${BASE}`);
   const health = await api("/api/health");
   if (!health.res.ok) fail("health check", health.res.status, health.body);
@@ -212,15 +229,31 @@ async function seed(withScene) {
   const slug = created.body.board?.slug;
   if (!slug) throw new Error("create board returned no slug");
   log("board created (slug withheld from logs)");
+  if (!check) return fillBoard(slug, withScene, false);
+  const hostCookie = cookieFrom(created.res);
+  try {
+    await fillBoard(slug, true, true);
+  } finally {
+    await deleteBoard(slug, hostCookie);
+  }
+  console.log("AI_CHECK=ok");
+}
 
+async function fillBoard(slug, withScene, check) {
   let firstCookie = null;
-  const allElementIds = [];
+  const uploads = [];
   for (const plan of DEMO_PARTICIPANTS) {
     const { cookie } = await joinBoard(slug, plan.displayName);
     firstCookie ??= cookie;
     log(`joined ${plan.displayName}`);
-    allElementIds.push(...(await uploadAndPin(slug, cookie, plan.photoPath)));
+    const upload = uploadAndPin(slug, cookie, plan.photoPath);
+    // The check cuts both photos at once; a seeded board keeps its fixed order.
+    if (check) uploads.push(upload);
+    else await upload;
   }
+  // Settle every upload before the board can be deleted, then report the first failure.
+  const failedUpload = (await Promise.allSettled(uploads)).find((u) => u.status === "rejected");
+  if (failedUpload) throw failedUpload.reason;
 
   if (withScene) {
     log(
@@ -232,6 +265,9 @@ async function seed(withScene) {
     const scene = await makeScene(slug, firstCookie, ids, DEMO_SCENE_PROMPT);
     log(`scene status=${scene?.status} kind=${scene?.kind ?? "ai"}`);
     if (scene?.status !== "ready") throw new Error(`demo scene not ready: ${scene?.status}`);
+    if (check && scene.kind === "collage") {
+      throw new Error(`the scene fell back to a collage (${scene.collageReason ?? "no reason given"}): Muse Image did not answer`);
+    }
   } else {
     log("scene step skipped (--no-scene / SEED_SCENE=0)");
   }
@@ -241,6 +277,7 @@ async function seed(withScene) {
     `counts participants=${counts.participants} pinnedPins=${counts.pinnedPins} ` +
       `elements=${counts.elements} readyScenes=${counts.readyScenes}`,
   );
+  if (check) return;
   log("record the slug below in Linear / DEMO_BOARD_SLUG — never commit it");
   // The ONLY stdout line, and the only place the slug is printed.
   console.log(`DEMO_BOARD_SLUG=${slug}`);
@@ -267,6 +304,7 @@ async function timeFirstScene(slug) {
 
 const args = process.argv.slice(2);
 const timeIdx = args.indexOf("--time-first-scene");
+const check = args.includes("--check");
 const withScene = !args.includes("--no-scene") && process.env.SEED_SCENE !== "0";
 
 try {
@@ -275,9 +313,10 @@ try {
     if (!slug) throw new Error("--time-first-scene needs a board slug argument");
     await timeFirstScene(slug);
   } else {
-    await seed(withScene);
+    await seed(withScene, check);
   }
 } catch (error) {
   console.error("[seed] FAILED:", error instanceof Error ? error.message : String(error));
+  if (check) console.log("AI_CHECK=failed");
   process.exit(1);
 }

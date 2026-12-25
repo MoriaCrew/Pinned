@@ -51,6 +51,7 @@ For whoever runs the hosted service. A visitor can skip them.
 | --- | --- |
 | [`DEPLOY.md`](DEPLOY.md) | Environments, env matrix, pre-flight, promotion to `main`, smoke, judging week |
 | [`launch-ops-runbook.md`](launch-ops-runbook.md) | Launch ops: hourly AI sub-cap, GCP budget alerts, soft-kill drill, demo-board protection |
+| [`21-upkeep.md`](21-upkeep.md) | Weekly upkeep: what the unattended run checks, what it may ship to production, the gates, rollback, when it asks |
 | [`20-abuse-runbook.md`](20-abuse-runbook.md) | Abuse reports and illegal content: the in-app report and its automatic hold, the operator's decide script, the manual hold path, NCMEC CyberTipline, takedown clock |
 | [`security-review-2026-11-01.md`](security-review-2026-11-01.md) | Pre-launch security review (Nov 1) with the status of each finding and the fixes that closed it |
 | [`10-custom-domains.md`](10-custom-domains.md) | pinneds.com and dev.pinneds.com domain setup |
