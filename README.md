@@ -54,7 +54,7 @@ and evidence for each: [`docs/19-meta-models.md`](docs/19-meta-models.md).
 | --- | --- | --- |
 | **Muse Spark** (`muse-spark-1.3`) | Names 1–6 things per photo as short noun phrases SAM 3.1 can cut, and flags faces (`elements.v1`). Names a cut-out you tapped, from its crop (`tap-name.v1`). Suggests scene ideas for the picked pins in the viewer's UI language, cached 24 h per language (`chips.v2`). | `ElementNamer`, `TapNamer`, `ChipSuggester` |
 | **SAM 3.1** (`sam-3.1`) | Cuts out each named thing (one concept per call, four calls at a time) and whatever you tap (point prompt), keeping the most confident usable mask. | `Segmenter` |
-| **Muse Image** (`muse-image-1.0`) | Composes 1–4 pins into one new scene through `/v1/responses` (`scene.v1`, `store: false`); a remix sends the parent scene first. It also made the source photos of the Meta-made landing sets. | `SceneComposer` |
+| **Muse Image 2** (`muse-image-2.0`) | Composes 1–4 pins into one new scene through `/v1/images/edits` (`scene.v2`); a remix sends the parent scene first. Until December 2026 this was Muse Image 1, which also made the source photos of the Meta-made landing sets. | `SceneComposer` |
 | **Muse Voice Transcribe** (`muse-voice-transcribe-1.0`) | Turns a spoken scene idea (up to 30 s) into text. The audio is never stored. | `SpeechTranscriber` |
 | **Muse Spark Open** (`meta-models/muse-spark-open-1026`, on Baseten) | Build time only: translated the UI into six languages, with a second reviewer pass (`translate-ui.v1`, `review-ui.v1`). Never called by the running app. | `scripts/i18n-translate.mjs` |
 
@@ -117,8 +117,8 @@ Spec: [`docs/11-studio.md`](docs/11-studio.md) §5. Decisions:
     `workingCopyTtlHours` (24 h), and the bucket lifecycle rule in `storage.lifecycle.json`
     is the backstop.
   - Calls to Meta run in Standard mode: not used for training, which is not the same as
-    not stored. The Muse Image compose call sends `store: false`. We make no "zero data
-    retention" claim.
+    not stored. Muse Image 2 offers no way to ask Meta not to store a scene request, and
+    `/privacy` says so. We make no "zero data retention" claim.
 
 ```mermaid
 flowchart LR

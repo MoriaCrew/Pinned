@@ -92,7 +92,6 @@
   "models.open.never": "Apa pun yang kamu tambahkan: aplikasi tidak pernah memanggilnya.",
   "models.originals": "Foto yang kamu unggah tidak pernah disimpan. Pinneds bekerja dari salinan sementara tanpa detail tersembunyi seperti lokasi; yang tersimpan hanya potongan dan adegan.",
   "models.standardMode": "Setiap panggilan ke Meta berjalan dalam mode Standard: datamu tidak dipakai untuk training, yang tidak sama dengan tidak disimpan. Kami tidak mengklaim retensi data nol.",
-  "models.noStore": "Untuk adegan, Pinneds juga minta Meta untuk tidak menyimpan permintaan (store: false).",
   "models.builtTitle": "Dibuat dengan alat Meta",
   "models.builtBody": "Muse Spark Open menerjemahkan situs ini ke {n} bahasa lainnya saat pembangunan. Aplikasinya sendiri dibuat dengan agen coding Muse Code dari Meta, dan inti semalamannya berjalan di Muse Wonder Full.",
   "models.technical": "Detail teknis",

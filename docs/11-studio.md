@@ -54,7 +54,29 @@ Logistics:
 
 ## 3. Verified API facts: use these, not memory
 
-### Muse Image 1.0 (`muse-image-1.0`)
+### Muse Image 2 (`muse-image-2.0`), since Dec 25
+
+PIN-296. Read from Meta's docs on Dec 25; what we measured is in
+`eval/studio-findings.md`.
+
+- **Endpoint.** `POST /v1/images/edits` (JSON) composes from reference
+  images; `POST /v1/images/generations` is text only. Not on
+  `/v1/responses`.
+- **Request.** `{model, prompt, images: [{image_url}], size}`, up to
+  10 images as `data:` or public URLs. The prompt names them
+  `@Image1`, `@Image2` in the order sent. Undeclared keys answer 400.
+- **Output.** Base64 in `data[].b64_json`, WebP by default.
+- **Refusal.** HTTP 400 `content_policy_violation`.
+- **State.** None between requests, and **no `store` option**: what
+  Meta keeps follows its terms (section 4.4, which names no period).
+  Zero data retention exists only for teams Meta approves.
+- **Billing.** Flat $0.01 per returned image.
+- **Source:** dev.meta.ai/docs/muse-image and its API reference.
+
+### Muse Image 1.0 (`muse-image-1.0`), until Dec 25
+
+Kept because the spike (§8) was measured on it.
+
 
 - **Endpoint.** Reference images and multi-turn work go through
   `POST /v1/responses` (OpenAI-compatible Responses API, base
@@ -159,8 +181,8 @@ object. The defaults below are proposals; tune them from evidence.
 | Timeouts in ms: Spark / SAM / scene | 30,000 / 20,000 / 120,000 |
 | Retries on 429/5xx | 1 |
 | Daily AI budget | the existing `AI_DAILY_BUDGET_USD` (see A2) |
-| Models | `muse-spark-1.3`, `sam-3.1`, `muse-image-1.0`, `muse-voice-transcribe-1.0` |
-| Prompt versions | `elements.v1`, `scene.v1`, `tap-name.v1`, `chips.v2` |
+| Models | `muse-spark-1.3`, `sam-3.1`, `muse-image-2.0`, `muse-voice-transcribe-1.0` |
+| Prompt versions | `elements.v1`, `scene.v2`, `tap-name.v1`, `chips.v2` |
 | `credits.enabled` / `credits.starterMakes` | `false` / 5 (PIN-151: the makes pool, docs/15; 25 before PIN-181; off = pre-credit behaviour exactly, on = 1 make per successful photo or AI scene, collage stays free) |
 | `demo.ttlHours` / `demo.starterMakes` / `demo.freePhotos` / `demo.maxPerIp` / `demo.maxTotal` / `demo.windowMs` / `demo.sweepBatch` | 24 / 2 / 3 / 3 / 200 / 86,400,000 / 5 (PIN-251: per-visitor demo boards cloned from the landing template, `docs/DEPLOY.md` §6 step 3; the caps bound a creation path outside the per-maker rule, worst case about `maxTotal` x `starterMakes` scenes per window) |
 | `report.perIp` / `report.maxBytes` / `report.messageMaxChars` / `report.sweepBatch` | 5 per 600,000 ms / 4,096 / 1,000 / 20 (PIN-266: the in-app report route and its backstop, `docs/20-abuse-runbook.md`, ADR-004; the takedown deadline is `takedownHours`) |
@@ -276,16 +298,16 @@ _Job states for `DecomposeJob` and `SceneJob`; only one caller wins the claim. T
 ### 5.6 Scene inputs
 
 - **Default:** each element flattened on plain white, padded, at most
-  1024 px, and preceded by an `input_text` label such as "Element 1
-  (from Aye): orange tabby cat". The user's prompt comes last.
+  1024 px, and named in the prompt by its tag and a label such as
+  "@Image1 - Element 1 (from Aye): orange tabby cat"
+  (`prompts/scene.v2.md`). The user's prompt comes last.
 - **Slice 0 decides** between flattened, transparent and whole-photo
   inputs (`sceneInputMode`).
 
 ### 5.7 Remix
 
-- **Stateless by default:** attach the parent scene image as an
-  `input_image`, plus any new elements and the instruction.
-- `previous_response_id` is only a same-session shortcut.
+- **Stateless:** the parent scene is the first image, then any new
+  elements and the instruction. The images API keeps no history.
 
 ### 5.8 Client
 
@@ -427,6 +449,9 @@ owning issue in brackets decides or verifies.
    **Default:** `store: false` everywhere; remix is stateless (§5.7).
    Privacy copy must say inputs go to Meta under Standard mode
    (not used for training), never "zero data retention". [PIN-51]
+   **Changed Dec 25 (PIN-296, operator decision):** scenes moved to
+   Muse Image 2, which has no `store` option. `/privacy`, `/models`
+   and `docs/19` no longer say we ask Meta not to store a scene.
 2. **SAM billing unit:** does each concept call bill as one image
    ($0.0025), or per matched instance? A photo with 6 elements is
    6 concept calls either way, but multi-instance matches could

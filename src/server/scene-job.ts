@@ -811,8 +811,6 @@ export async function runSceneJob(
       ...(parentSceneImageRef ? { parentSceneImageRef } : {}),
       prompt: job.prompt,
       size: policy.sceneSize,
-      // Remix is stateless (PIN-79, §5.7): store=false, always.
-      store: parentSceneImageRef ? false : policy.sceneStore,
       timeoutMs: policy.timeoutsMs.scene,
       promptVersion: policy.promptVersions.scene,
       labelMaxChars: policy.elementLabelMaxChars,

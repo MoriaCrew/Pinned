@@ -16,7 +16,6 @@ describe("Policy (PIN-59, docs/11 §5.1)", () => {
       expect(() => resolvePolicy({ sceneSize: bad })).toThrow();
       expect(() => resolvePolicy(null, { sceneSize: bad })).toThrow();
     }
-    expect(DEFAULT_POLICY.sceneStore).toBe(false);
     expect(DEFAULT_POLICY.timeoutsMs).toEqual({
       spark: 30_000,
       sam: 20_000,
@@ -163,8 +162,6 @@ describe("Policy (PIN-59, docs/11 §5.1)", () => {
     expect(resolvePolicy({ samStore: true }, { samStore: false }).samStore).toBe(false);
     // A board override that omits the key leaves the env value alone.
     expect(resolvePolicy({ samStore: false }, { faces: "allow" }).samStore).toBe(false);
-    // It is independent of the scene flag.
-    expect(resolvePolicy(null, { samStore: false }).sceneStore).toBe(false);
     for (const bad of ["false", 0, null]) {
       expect(() => resolvePolicy({ samStore: bad as never })).toThrow();
       expect(() => resolvePolicy(null, { samStore: bad as never })).toThrow();

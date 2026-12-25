@@ -348,12 +348,11 @@ export const PolicySchema = z
     uploadMaxPx: z.number().int().positive().default(1600),
     uploadJpegQuality: z.number().min(0.1).max(1).default(0.85),
     faces: z.enum(["allow", "note", "block"]).default("note"),
-    // PIN-50 locks: flattened won T2; portrait verified; store=false ok.
+    // PIN-50 locks: flattened won T2; portrait verified.
     sceneInputMode: z
       .enum(["flattened", "transparent", "whole"])
       .default("flattened"),
     sceneSize: SceneSize.default("1024x1536"),
-    sceneStore: z.boolean().default(false),
     /**
      * SAM `/v1/responses` `store` flag (PIN-213). docs/11 decided
      * `store: false` everywhere, but the SAM call has never sent
@@ -403,24 +402,25 @@ export const PolicySchema = z
       .object({
         spark: z.string().min(1).default("muse-spark-1.3"),
         sam: z.string().min(1).default("sam-3.1"),
-        image: z.string().min(1).default("muse-image-1.0"),
+        image: z.string().min(1).default("muse-image-2.0"),
         voice: z.string().min(1).default("muse-voice-transcribe-1.0"),
       })
       .default({
         spark: "muse-spark-1.3",
         sam: "sam-3.1",
-        image: "muse-image-1.0",
+        image: "muse-image-2.0",
         voice: "muse-voice-transcribe-1.0",
       }),
     promptVersions: z
       .object({
         elements: z.string().min(1).default("elements.v1"),
-        scene: z.string().min(1).default("scene.v1"),
+        // PIN-296: v2 is the one-prompt form Muse Image 2 takes.
+        scene: z.string().min(1).default("scene.v2"),
         // PIN-214: v2 writes the chips in the viewer's UI language.
         chips: z.string().min(1).default("chips.v2"),
         tapName: z.string().min(1).default("tap-name.v1"),
       })
-      .default({ elements: "elements.v1", scene: "scene.v1", chips: "chips.v2", tapName: "tap-name.v1" }),
+      .default({ elements: "elements.v1", scene: "scene.v2", chips: "chips.v2", tapName: "tap-name.v1" }),
     /**
      * Fixed idea chips shown: the instant fallback while generated
      * chips load or fail (docs/11 Q10, PIN-75). The text is i18n
@@ -621,7 +621,6 @@ export const PolicyOverridesSchema = z.object({
   faces: z.enum(["allow", "note", "block"]).optional(),
   sceneInputMode: z.enum(["flattened", "transparent", "whole"]).optional(),
   sceneSize: SceneSize.optional(),
-  sceneStore: z.boolean().optional(),
   samStore: z.boolean().optional(),
   timeoutsMs: z
     .object({

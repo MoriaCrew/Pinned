@@ -4,12 +4,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LOCALES, t, tf } from "../../i18n";
 import en from "../../i18n/messages/en.json";
-import { DEFAULT_POLICY, type Policy } from "../../policy/policy";
 
 // /models (PIN-237): the visitor's version of docs/19, reached from the landing.
-const state = vi.hoisted(() => ({ locale: "en" as string, policy: null as Policy | null }));
+const state = vi.hoisted(() => ({ locale: "en" as string }));
 vi.mock("../../i18n/server", () => ({ getLocale: async () => state.locale }));
-vi.mock("../../policy/server", () => ({ getPolicy: () => state.policy ?? DEFAULT_POLICY }));
 
 const { default: ModelsPage, generateMetadata } = await import("./page");
 const { EXAMPLE, MODEL_NAMES, MODELS_DOC_URL } = await import("./models.data");
@@ -21,7 +19,6 @@ const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, 
 
 beforeEach(() => {
   state.locale = "en";
-  state.policy = null;
 });
 
 describe("models page (PIN-237)", () => {
@@ -86,15 +83,15 @@ describe("models page (PIN-237)", () => {
     expect(page_).toContain(tf("en", "models.builtBody", { n: LOCALES.length - 1 }));
   });
 
-  it("never claims zero data retention, and names store: false only while Policy sends it", async () => {
-    const on = text(await page());
+  it("never claims zero data retention or that Meta is asked not to store, and links to the full text (PIN-296)", async () => {
+    const html = await page();
+    const on = text(html);
     expect(on).toContain(en["models.standardMode"]);
-    expect(on).toContain(en["models.noStore"]);
+    expect(on).not.toMatch(/store: false|not to store/i);
+    expect(html).toContain(`<a href="/privacy#ai">${en["footer.privacy"]}</a>`);
     // The only mention of zero data retention is the disclaimer.
     expect(on.match(/zero data retention/gi)).toHaveLength(1);
     expect(on).toMatch(/don't claim zero data retention/);
-    state.policy = { ...DEFAULT_POLICY, sceneStore: true };
-    expect(text(await page())).not.toContain("store: false");
   });
 
   it("links the developer doc, Start a board, and the site links", async () => {

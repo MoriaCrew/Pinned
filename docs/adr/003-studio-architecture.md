@@ -55,6 +55,9 @@ a compose can take ~30 s and can be refused by the provider.
    `input_image` plus new elements and the instruction.
    `previous_response_id` is only a same-session shortcut; calls
    default to `store: false` (`docs/11` §9 Q1).
+   _Amended Dec 25 2026 (PIN-296): scenes use Muse Image 2 on
+   `/v1/images/edits`. Remix stays stateless, but that endpoint has
+   no `store` option._
 7. **Slug validation.** Every `/g/{slug}` route rejects slugs not
    matching `^[A-Za-z0-9_-]{22}$` (128-bit base64url) before any
    Firestore path is built.

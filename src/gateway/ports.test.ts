@@ -454,41 +454,24 @@ describe("ChipSuggester port (PIN-75)", () => {
   });
 });
 
-describe("sceneImageOutcome refusal mapping (PIN-61 fixtures)", () => {
-  it("extracts the image from an image_generation_call item", () => {
-    const out = sceneImageOutcome([
-      { type: "reasoning", summary: [] },
-      { type: "message", content: [{ type: "output_text", text: "done" }] },
-      { type: "image_generation_call", result: "aGVsbG8=" },
-    ]);
-    expect(out).toEqual({ status: "ready", value: { imageBase64: "aGVsbG8=" } });
+describe("sceneImageOutcome reply mapping (PIN-61, PIN-296)", () => {
+  it("takes the first image in the reply's data", () => {
+    expect(sceneImageOutcome([{ revised_prompt: "x" }, { b64_json: "aGVsbG8=" }])).toEqual({
+      status: "ready",
+      value: { imageBase64: "aGVsbG8=" },
+    });
   });
 
-  it("HTTP 200 with no image item is a refusal, never an error", () => {
-    const out = sceneImageOutcome([
-      { type: "reasoning", summary: [] },
-      { type: "message", content: [{ type: "output_text", text: "I can't make that." }] },
-    ]);
-    expect(out).toMatchObject({ status: "refused", errorCode: "no_image" });
-    expect(sceneImageOutcome([])).toMatchObject({ status: "refused" });
-    expect(sceneImageOutcome(undefined)).toMatchObject({ status: "refused" });
-    expect(
-      sceneImageOutcome([{ type: "image_generation_call", result: "" }]),
-    ).toMatchObject({ status: "refused", errorCode: "no_image" });
+  it("a reply with no image is a refusal, never an error", () => {
+    for (const data of [[], undefined, [{ b64_json: "" }], [{ url: "https://example.com/x" }], [null]]) {
+      expect(sceneImageOutcome(data)).toMatchObject({ status: "refused", errorCode: "no_image" });
+    }
   });
 
-  it("counts only populated image_generation_call items (PIN-180)", () => {
-    expect(
-      generatedImageCount([
-        { type: "reasoning", summary: [] },
-        { type: "image_generation_call", result: "aGVsbG8=" },
-        { type: "image_generation_call", result: "" },
-        { type: "message", result: "aGVsbG8=" },
-        null,
-      ]),
-    ).toBe(1);
+  it("counts only rows that hold an image (PIN-180)", () => {
+    expect(generatedImageCount([{ b64_json: "aGVsbG8=" }, { b64_json: "" }, { url: "x" }, null])).toBe(1);
     expect(generatedImageCount([])).toBe(0);
     expect(generatedImageCount(undefined)).toBe(0);
-    expect(generatedImageCount({ type: "image_generation_call", result: "x" })).toBe(0);
+    expect(generatedImageCount({ b64_json: "x" })).toBe(0);
   });
 });

@@ -16,7 +16,7 @@ export const PHOTO_SIZES = ["1024x1536", "1536x1024", "1024x1024"];
 export const DEFAULT_IMAGE_CAP = 40;
 const PROMPT_MAX = 2000;
 const DEFAULT_BASE = "https://api.meta.ai/v1";
-const DEFAULT_MODEL = "muse-image-1.0"; // DEFAULT_META_MODELS.image in src/config.ts
+const DEFAULT_MODEL = "muse-image-2.0"; // DEFAULT_META_MODELS.image in src/config.ts
 
 /** The items file: `[ { "out": "cat/aye.webp", "size": "1536x1024", "prompt": "..." } ]`. Returns the problems found. */
 export function validatePhotoItems(items) {
