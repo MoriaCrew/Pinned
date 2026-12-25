@@ -10,7 +10,7 @@ export type AuthMode = "link-only" | "optional";
 export const DEFAULT_META_MODELS = {
   spark: "muse-spark-1.3",
   sam: "sam-3.1",
-  image: "muse-image-1.0",
+  image: "muse-image-2.0",
   voice: "muse-voice-transcribe-1.0",
 } as const;
 

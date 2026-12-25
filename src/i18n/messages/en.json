@@ -92,7 +92,6 @@
   "models.open.never": "Anything you add: the app never calls it.",
   "models.originals": "The photo you upload is never stored. Pinneds works from a temporary copy without hidden details such as location; what stays are the cut-outs and scenes.",
   "models.standardMode": "Every call to Meta runs in Standard mode: your data is not used for training, which is not the same as not stored. We don't claim zero data retention.",
-  "models.noStore": "For scenes, Pinneds also asks Meta not to store the request (store: false).",
   "models.builtTitle": "Built with Meta tools",
   "models.builtBody": "Muse Spark Open translated this site into its {n} other languages at build time. The app itself was built with Meta's Muse Code coding agent, and its overnight core ran on Muse Wonder Full.",
   "models.technical": "Technical details",

@@ -11,8 +11,9 @@ export const SPARK_INPUT_USD_PER_TOKEN = 1.25 / 1_000_000;
 export const SPARK_OUTPUT_USD_PER_TOKEN = 4.25 / 1_000_000;
 export const SAM_USD_PER_IMAGE = 2.5 / 1_000;
 /**
- * Muse Image list price (PIN-180): a flat $0.01 per generated image,
- * whatever the token counts. Tokens stay on the log row for
+ * Muse Image list price (PIN-180): a flat $0.01 per returned image,
+ * whatever the token counts. The same for Muse Image 2 (Meta's pricing
+ * page, Dec 25 2026; PIN-296). Tokens stay on the log row for
  * attribution but never move the price.
  */
 export const MUSE_IMAGE_USD_PER_IMAGE = 0.01;

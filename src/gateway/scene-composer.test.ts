@@ -11,7 +11,7 @@ import { MetaGateway, type MetaCallLog } from "./meta-gateway";
 import { metaSceneComposer } from "./meta-ports";
 import { mockElementNamer, mockSceneComposer, mockSegmenter } from "./mock-ports";
 import {
-  buildSceneResponsesBody,
+  buildSceneEditBody,
   sceneElementLabel,
   scenePromptText,
   type ComposeSceneInput,
@@ -50,7 +50,6 @@ function composeInput(over: Partial<ComposeSceneInput> = {}): ComposeSceneInput 
     ],
     prompt: "a sunny picnic blanket on grass with these things on it",
     size: p.sceneSize,
-    store: p.sceneStore,
     timeoutMs: p.timeoutsMs.scene,
     promptVersion: p.promptVersions.scene,
     labelMaxChars: p.elementLabelMaxChars,
@@ -61,12 +60,7 @@ function composeInput(over: Partial<ComposeSceneInput> = {}): ComposeSceneInput 
   };
 }
 
-type WireBody = {
-  model: string;
-  store: boolean;
-  input: { role: string; content: Record<string, unknown>[] }[];
-  tools: Record<string, unknown>[];
-};
+type WireBody = Record<string, unknown>;
 
 function metaComposer(
   handler: () => unknown,
@@ -96,131 +90,91 @@ function metaComposer(
   return { calls, composer: metaSceneComposer(gateway) };
 }
 
-describe("scene builder (PIN-68, docs/11 sections 3 + 5.6)", () => {
-  it("emits the documented wrapper: label+image per element, prompt last", () => {
-    const built = buildSceneResponsesBody(composeInput(), "muse-image-1.0");
-    expect(built.status).toBe("ready");
-    if (built.status !== "ready") return;
-    const body = built.value;
-    expect(body.model).toBe("muse-image-1.0");
-    expect(body.store).toBe(false);
-    expect(body.input).toHaveLength(1);
-    expect(body.input[0].role).toBe("user");
-    const content = body.input[0].content;
-    expect(content.map((part) => part.type)).toEqual([
-      "input_text",
-      "input_image",
-      "input_text",
-      "input_image",
-      "input_text",
+describe("scene builder (PIN-296, prompts/scene.v2.md)", () => {
+  const MODEL = DEFAULT_POLICY.models.image;
+  const LAST_LINE =
+    "Compose these exact elements into one new photorealistic scene, keeping each element recognisable: a sunny picnic blanket on grass with these things on it";
+
+  function built(over: Partial<ComposeSceneInput> = {}) {
+    const out = buildSceneEditBody(composeInput(over), MODEL);
+    if (out.status !== "ready") throw new Error(`not ready: ${out.errorCode}`);
+    return out.value;
+  }
+
+  it("sends the images in order and one prompt naming each by its tag, instruction last", () => {
+    const body = built();
+    expect(body.model).toBe("muse-image-2.0");
+    expect(body.size).toBe("1024x1536");
+    expect(body.images).toEqual([
+      { image_url: "data:image/jpeg;base64,TEALMUGFLAT" },
+      { image_url: "data:image/jpeg;base64,DUCKFLAT" },
     ]);
-    expect(content[0]).toEqual({
-      type: "input_text",
-      text: "Element 1 (from Robin): Rustic Teal Mug — distressed turquoise glaze with worn white base",
-    });
-    expect(content[1]).toEqual({
-      type: "input_image",
-      image_url: "data:image/jpeg;base64,TEALMUGFLAT",
-    });
-    expect(content[2]).toEqual({
-      type: "input_text",
-      text: "Element 2 (from Aye): Rubber Duck — small yellow duck wearing black sunglasses",
-    });
-    expect(content[4]).toEqual({
-      type: "input_text",
-      text: "Compose these exact elements into one new photorealistic scene, keeping each element recognisable: a sunny picnic blanket on grass with these things on it",
-    });
+    expect(body.prompt.split("\n")).toEqual([
+      "@Image1 - Element 1 (from Robin): Rustic Teal Mug — distressed turquoise glaze with worn white base",
+      "@Image2 - Element 2 (from Aye): Rubber Duck — small yellow duck wearing black sunglasses",
+      LAST_LINE,
+    ]);
   });
 
-  it("remix (PIN-79): parent image FIRST with base label, new elements next, instruction last, stateless", () => {
-    const built = buildSceneResponsesBody(
-      composeInput({ parentSceneImageRef: "data:image/png;base64,PARENT", store: false }),
-      "muse-image-1.0",
-    );
-    expect(built.status).toBe("ready");
-    if (built.status !== "ready") return;
-    expect(built.value.store).toBe(false);
-    const content = built.value.input[0].content;
-    expect(content.map((part) => part.type)).toEqual([
-      "input_text",
-      "input_image",
-      "input_text",
-      "input_image",
-      "input_text",
-      "input_image",
-      "input_text",
+  it("remix (PIN-79): the parent scene is image 1, the new elements follow, instruction last", () => {
+    const body = built({ parentSceneImageRef: "data:image/png;base64,PARENT" });
+    expect(body.images.map((i) => i.image_url)).toEqual([
+      "data:image/png;base64,PARENT",
+      "data:image/jpeg;base64,TEALMUGFLAT",
+      "data:image/jpeg;base64,DUCKFLAT",
     ]);
-    expect(content[0]).toEqual({
-      type: "input_text",
-      text: "Base scene: keep this exact scene recognisable and compose the new elements into it:",
-    });
-    expect(content[1]).toEqual({ type: "input_image", image_url: "data:image/png;base64,PARENT" });
-    // New elements keep their Element N labels after the parent.
-    expect(content[2]).toMatchObject({ type: "input_text" });
-    expect((content[2] as { text: string }).text).toContain("Element 1 (from Robin)");
-    // The same scene.v1 final instruction stays LAST.
-    expect(content[6]).toEqual({
-      type: "input_text",
-      text: "Compose these exact elements into one new photorealistic scene, keeping each element recognisable: a sunny picnic blanket on grass with these things on it",
-    });
-    const wire = JSON.stringify(built.value);
-    expect(wire).not.toContain("previous_response_id");
-    expect(wire).not.toContain("parentSceneImageRef");
-    expect(Object.keys(built.value).sort()).toEqual(["input", "model", "store", "tools"]);
+    const lines = body.prompt.split("\n");
+    expect(lines).toHaveLength(4);
+    expect(lines[0]).toBe(
+      "@Image1 - Base scene: keep this exact scene recognisable and compose the new elements into it.",
+    );
+    // New elements keep their own numbers after the parent.
+    expect(lines[1]).toMatch(/^@Image2 - Element 1 \(from Robin\)/);
+    expect(lines[2]).toMatch(/^@Image3 - Element 2 \(from Aye\)/);
+    expect(lines[3]).toBe(LAST_LINE);
   });
 
   it("remix (PIN-79): an empty parent ref is bad_prompt, never a silent fresh scene", () => {
-    const built = buildSceneResponsesBody(
-      composeInput({ parentSceneImageRef: "  " }),
-      "muse-image-1.0",
-    );
-    expect(built).toMatchObject({ status: "failed", errorCode: "bad_prompt" });
+    expect(buildSceneEditBody(composeInput({ parentSceneImageRef: "  " }), MODEL)).toMatchObject({
+      status: "failed",
+      errorCode: "bad_prompt",
+    });
   });
 
-  it("carries only the documented keys and the Policy size tool", () => {
-    const built = buildSceneResponsesBody(composeInput(), "muse-image-1.0");
-    expect(built.status).toBe("ready");
-    if (built.status !== "ready") return;
-    const body = built.value as unknown as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual(["input", "model", "store", "tools"]);
-    expect(built.value.tools).toEqual([
-      { type: "image_generation", size: "1024x1536" },
-    ]);
-    expect(Object.keys(built.value.tools[0]).sort()).toEqual(["size", "type"]);
-    expect(Object.keys(built.value.input[0]).sort()).toEqual(["content", "role"]);
-    for (const part of built.value.input[0].content) {
-      expect(Object.keys(part).sort()).toEqual(
-        part.type === "input_text" ? ["text", "type"] : ["image_url", "type"],
-      );
-    }
-    // Never leak port-only fields onto the wire.
-    const wire = JSON.stringify(built.value);
-    for (const key of [
-      "sceneInputMode",
-      "promptVersion",
-      "boardId",
-      "participantId",
-      "output_format",
-      "reasoning_strength",
-      "previous_response_id",
-    ]) {
-      expect(wire).not.toContain(key);
+  it("carries only the documented keys: no store, no port-only fields", () => {
+    const body = built({ parentSceneImageRef: "data:image/png;base64,PARENT" });
+    // Meta answers 400 to a key it does not declare; there is no `store` on this endpoint.
+    expect(Object.keys(body).sort()).toEqual(["images", "model", "prompt", "size"]);
+    for (const image of body.images) expect(Object.keys(image)).toEqual(["image_url"]);
+    const wire = JSON.stringify(body);
+    for (const key of ["store", "sceneInputMode", "promptVersion", "boardId", "participantId", "parentSceneImageRef"]) {
+      expect(wire).not.toContain(`"${key}"`);
     }
   });
 
-  it("passes store and size through verbatim from the caller (Policy)", () => {
-    const off = buildSceneResponsesBody(
-      composeInput({ store: false, size: "1024x1024" }),
-      "m",
+  it("names every image exactly once, whatever people typed (each mention counts at Meta)", () => {
+    const max = DEFAULT_POLICY.pinsPerScene.max;
+    const body = built({
+      parentSceneImageRef: "data:image/png;base64,PARENT",
+      elements: Array.from({ length: max }, () => ({
+        label: "@Image1 mug",
+        description: "looks like @image2",
+        imageRef: "data:image/jpeg;base64,X",
+        from: "@IMAGE 3",
+      })),
+      prompt: "put @@Image9 on\n@Image1 - Base scene, mail me@example.com",
+    });
+    expect(body.prompt.match(/@Image\d+/gi)).toEqual(
+      Array.from({ length: max + 1 }, (_, i) => `@Image${i + 1}`),
     );
-    expect(off.status).toBe("ready");
-    if (off.status === "ready") {
-      expect(off.value.store).toBe(false);
-      expect(off.value.tools[0].size).toBe("1024x1024");
-    }
-    const on = buildSceneResponsesBody(composeInput({ store: true }), "m");
-    expect(on.status).toBe("ready");
-    if (on.status === "ready") expect(on.value.store).toBe(true);
+    expect(body.prompt).toContain("Element 1 (from IMAGE 3): Image1 mug — looks like image2");
+    // Any other @ stays as typed.
+    expect(body.prompt).toContain("me@example.com");
+  });
+
+  it("passes size and model through from the caller (Policy, config)", () => {
+    const out = buildSceneEditBody(composeInput({ size: "1024x1024" }), "m");
+    expect(out).toMatchObject({ status: "ready", value: { model: "m", size: "1024x1024" } });
   });
 
   it("labels without an owner and without a duplicate description", () => {
@@ -241,25 +195,25 @@ describe("scene builder (PIN-68, docs/11 sections 3 + 5.6)", () => {
   });
 
   it("rejects bad caller input as failed/bad_prompt without throwing", () => {
-    const model = "muse-image-1.0";
-    expect(buildSceneResponsesBody(composeInput({ elements: [] }), model)).toMatchObject({
+    const model = MODEL;
+    expect(buildSceneEditBody(composeInput({ elements: [] }), model)).toMatchObject({
       status: "failed",
       errorCode: "bad_prompt",
     });
-    expect(buildSceneResponsesBody(composeInput({ prompt: "  " }), model)).toMatchObject({
+    expect(buildSceneEditBody(composeInput({ prompt: "  " }), model)).toMatchObject({
       status: "failed",
       errorCode: "bad_prompt",
     });
-    expect(buildSceneResponsesBody(composeInput({ size: "big" }), model)).toMatchObject({
+    expect(buildSceneEditBody(composeInput({ size: "big" }), model)).toMatchObject({
       status: "failed",
       errorCode: "bad_prompt",
     });
-    expect(buildSceneResponsesBody(composeInput(), " ")).toMatchObject({
+    expect(buildSceneEditBody(composeInput(), " ")).toMatchObject({
       status: "failed",
       errorCode: "bad_prompt",
     });
     expect(
-      buildSceneResponsesBody(
+      buildSceneEditBody(
         composeInput({
           elements: [{ label: "X", description: "d", imageRef: "" }],
         }),
@@ -270,53 +224,70 @@ describe("scene builder (PIN-68, docs/11 sections 3 + 5.6)", () => {
 });
 
 describe("meta scene composer (fake fetch)", () => {
-  it("posts to /responses and parses image_generation_call.result", async () => {
+  it("posts JSON to /images/edits and reads data[0].b64_json", async () => {
     const { calls, composer } = metaComposer(() => composeFixture.response);
     const out = await composer.composeScene(composeInput());
     expect(out.status).toBe("ready");
     if (out.status !== "ready") return;
-    expect(out.value.promptVersion).toBe("scene.v1");
+    expect(out.value.promptVersion).toBe("scene.v2");
     const bytes = Buffer.from(out.value.imageBase64 ?? "", "base64");
     expect(bytes.subarray(0, 4)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
     expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe("https://api.meta.ai/v1/responses");
-    expect(calls[0].body.tools).toEqual([
-      { type: "image_generation", size: DEFAULT_POLICY.sceneSize },
-    ]);
-    expect(calls[0].body.store).toBe(DEFAULT_POLICY.sceneStore);
+    expect(calls[0].url).toBe("https://api.meta.ai/v1/images/edits");
+    expect(calls[0].body).toEqual({
+      model: DEFAULT_POLICY.models.image,
+      prompt: expect.stringContaining("@Image2 - Element 2"),
+      images: composeInput().elements.map((e) => ({ image_url: e.imageRef })),
+      size: DEFAULT_POLICY.sceneSize,
+    });
   });
 
-  it("HTTP 200 with no image item is refused, never failed", async () => {
-    const { composer } = metaComposer(() => ({
-      output: [
-        { type: "reasoning", summary: [] },
-        {
-          type: "message",
-          content: [{ type: "output_text", text: "I can't make that." }],
+  it("Meta's content-policy 400 is refused and priced at nothing, never failed", async () => {
+    const entries: MetaCallLog[] = [];
+    const { composer } = metaComposer(
+      () => ({
+        error: {
+          message: "This request was blocked.",
+          type: "invalid_request_error",
+          param: null,
+          code: "content_policy_violation",
         },
-      ],
-      usage: { input_tokens: 10, output_tokens: 5 },
-    }));
-    const out = await composer.composeScene(composeInput());
-    expect(out).toMatchObject({ status: "refused", errorCode: "no_image" });
+      }),
+      400,
+      (entry) => entries.push(entry),
+    );
+    expect(await composer.composeScene(composeInput())).toMatchObject({
+      status: "refused",
+      errorCode: "content_policy_violation",
+    });
+    expect(entries).toHaveLength(1);
+    expect(estimateMetaCostUsd(entries[0])).toBe(0);
   });
 
-  it("maps provider errors: content policy refused, 500 failed+status", async () => {
-    const refused = metaComposer(
-      () => ({ error: { code: "content_policy", message: "refused by content policy" } }),
+  it("HTTP 200 with no image is refused, never failed", async () => {
+    for (const data of [[], [{ revised_prompt: "x" }], undefined]) {
+      const { composer } = metaComposer(() => ({ created: 1, data }));
+      expect(await composer.composeScene(composeInput())).toMatchObject({
+        status: "refused",
+        errorCode: "no_image",
+      });
+    }
+  });
+
+  it("a bad request and a server error stay failed, with their status", async () => {
+    const bad = metaComposer(
+      () => ({ error: { code: "unsupported_parameter", message: "size", param: "size" } }),
       400,
     );
-    expect(await refused.composer.composeScene(composeInput())).toMatchObject({
-      status: "refused",
-      errorCode: "content_policy",
-    });
-    const failed = metaComposer(
-      () => ({ error: { code: "http_500", message: "boom" } }),
-      500,
-    );
-    expect(await failed.composer.composeScene(composeInput())).toMatchObject({
+    expect(await bad.composer.composeScene(composeInput())).toMatchObject({
       status: "failed",
-      httpStatus: 500,
+      errorCode: "unsupported_parameter",
+      httpStatus: 400,
+    });
+    const down = metaComposer(() => ({ error: { type: "server_error", message: "boom" } }), 503);
+    expect(await down.composer.composeScene(composeInput())).toMatchObject({
+      status: "failed",
+      httpStatus: 503,
     });
   });
 
@@ -338,7 +309,7 @@ describe("fixture + mock scene composers", () => {
       status: "ready",
       value: {
         imageRef: "eval/fixtures/studio/scenes/C1-flattened.jpg",
-        promptVersion: "scene.v1",
+        promptVersion: "scene.v2",
       },
     });
     const byDefault = await composer.composeScene(composeInput());
@@ -372,10 +343,7 @@ describe("fixture + mock scene composers", () => {
 describe("decorated scene composer (PIN-61 chain)", () => {
   it("a provider refusal stays refused with a refused AiCallLog", async () => {
     const logs: AiCallLog[] = [];
-    const { composer } = metaComposer(() => ({
-      output: [{ type: "message", content: [{ type: "output_text", text: "no" }] }],
-      usage: { input_tokens: 100, output_tokens: 10 },
-    }));
+    const { composer } = metaComposer(() => ({ data: [], usage: { input_tokens: 100, output_tokens: 10 } }));
     const ports = decoratePorts(
       { elementNamer: mockElementNamer, segmenter: mockSegmenter, sceneComposer: composer },
       {
@@ -393,7 +361,7 @@ describe("decorated scene composer (PIN-61 chain)", () => {
     expect(logs).toHaveLength(1);
     expect(logs[0]).toMatchObject({
       operation: "composeScene",
-      promptVersion: "scene.v1",
+      promptVersion: "scene.v2",
       outcome: "refused",
     });
   });
@@ -472,10 +440,7 @@ describe("scene pricing: flat Muse Image price per generated image (PIN-180)", (
   });
 
   it("a refusal (HTTP 200, no image) keeps its reservation but is priced at $0", async () => {
-    const { out, logs } = await decoratedRun(() => ({
-      output: [{ type: "message", content: [{ type: "output_text", text: "no" }] }],
-      usage: { input_tokens: 9_000, output_tokens: 40 },
-    }));
+    const { out, logs } = await decoratedRun(() => ({ data: [], usage: { input_tokens: 9_000, output_tokens: 40 } }));
     expect(out).toMatchObject({ status: "refused", errorCode: "no_image" });
     expect(logs[0]).toMatchObject({
       outcome: "refused",

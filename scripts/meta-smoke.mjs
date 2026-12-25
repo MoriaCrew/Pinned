@@ -28,7 +28,7 @@ const BASE = (process.env.META_API_BASE_URL || "https://api.meta.ai/v1").replace
 const KEY = process.env.META_API_KEY || "";
 const SPARK = process.env.META_MODEL_SPARK || "muse-spark-1.3";
 const SAM = process.env.META_MODEL_SAM || "sam-3.1";
-const IMAGE = process.env.META_MODEL_IMAGE || "muse-image-1.0";
+const IMAGE = process.env.META_MODEL_IMAGE || "muse-image-2.0";
 const argImage = (() => {
   const i = process.argv.indexOf("--image-url");
   return i >= 0 ? process.argv[i + 1] : null;

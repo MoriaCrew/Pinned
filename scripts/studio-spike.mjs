@@ -44,7 +44,8 @@ const BASE = (process.env.META_API_BASE_URL || "https://api.meta.ai/v1").replace
 const META_KEY = process.env.META_API_KEY || "";
 const SPARK = process.env.META_MODEL_SPARK || "muse-spark-1.3";
 const SAM = process.env.META_MODEL_SAM || "sam-3.1";
-const IMAGE = process.env.META_MODEL_IMAGE || "muse-image-1.0";
+// Fixed: this recorded spike composes through /responses, which Muse Image 2 is not on (PIN-296).
+const IMAGE = "muse-image-1.0";
 // Higgsfield auth is `Key <id>:<secret>`: accept the repo pair
 // (HF_API_KEY_ID/HF_API_KEY_SECRET, as in bake-presets.mjs) or a
 // single combined value (HIGGSFIELD_API_KEY / legacy KEI spelling).

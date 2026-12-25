@@ -179,7 +179,7 @@ describe("parseConfig (FR8 fail-closed defaults)", () => {
     expect(cfg.meta.baseUrl).toBe("https://api.meta.ai/v1");
     expect(cfg.meta.sparkModel).toBe("muse-spark-1.3");
     expect(cfg.meta.samModel).toBe("sam-3.1");
-    expect(cfg.meta.imageModel).toBe("muse-image-1.0");
+    expect(cfg.meta.imageModel).toBe("muse-image-2.0");
   });
 
   it("defaults persistence to memory and honours explicit Firestore config", () => {
