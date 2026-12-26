@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
+import { AI_XMP_PACKET, IPTC_AI_SOURCE as APP_AI_SOURCE } from "../../src/server/ai-marker.ts";
 import { IPTC_AI_SOURCE, SET_BUDGET_BYTES, XMP_PACKET, buildCutout, buildSquare, buildWeb, metadataProblems, squareExtract, validateWebSpec, webFileName, webParams } from "./web.mjs";
 
 const tmp = () => mkdtempSync(path.join(os.tmpdir(), "showcase-web-"));
@@ -24,6 +25,11 @@ describe("the XMP packet", () => {
     expect(new Set(elements)).toEqual(new Set(["x:xmpmeta", "rdf:RDF", "rdf:Description", "Iptc4xmpExt:DigitalSourceType"]));
     expect(XMP_PACKET.startsWith('<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>')).toBe(true);
     expect(XMP_PACKET.endsWith('<?xpacket end="r"?>')).toBe(true);
+  });
+
+  it("is the packet the app writes on AI scene previews", () => {
+    expect(AI_XMP_PACKET).toBe(XMP_PACKET);
+    expect(APP_AI_SOURCE).toBe(IPTC_AI_SOURCE);
   });
 
   it("is what landing-sets.test.ts expects of every shipped picture", () => {
