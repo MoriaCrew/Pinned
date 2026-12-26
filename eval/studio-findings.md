@@ -281,8 +281,11 @@ side by side; there was no automatic judge.
 
 - **Size.** Muse Image 2 returns what it is asked for, so `sceneSize` is now
   `1280x1920`: the pictures keep the size they had, at the same flat price.
+  Six of the scenes made again at that size (C1, C3, C4, C5, T6-8, R1): all
+  ready, all 1280x1920, 12.8 s mean and 12.9 s max. 13 of 14 picked things
+  recognisable; in C4 the tape measure lost its case and only the tape shows.
 - **Remix** (the duck added to one parent scene): both kept the parent scene.
 - **Look.** Muse Image 2 fills the scene with more props of its own (fruit in
   the picked bowl, food, books). Two scenes show small made-up lettering, on a
   mug and on book spines. No display name appeared in any picture.
-- **Cost.** 24 scenes at $0.01, about $0.24, under the dev site's daily budget.
+- **Cost.** 30 scenes at $0.01, about $0.30, under the dev site's daily budget.
