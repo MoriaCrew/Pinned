@@ -25,6 +25,7 @@ import { startOfUtcDay } from "../domain/time";
 import { generateSlug } from "../domain/tokens";
 import type { ChipSuggester, ElementNamer, SceneComposer, Segmenter, TapNamer } from "../gateway/ports";
 import type { Policy } from "../policy/policy";
+import { hasAiMarker } from "./ai-marker";
 import { BoardApiError, publicParticipant } from "./board-session";
 import { plusRequiredError } from "./board-plus";
 import { issueHostCredential, verifyHostToken } from "./host-session";
@@ -1548,29 +1549,33 @@ export async function resolveSceneImage(
 
 /**
  * The stored preview, or — for a scene stored before previews
- * existed — made once from the full image, stored and returned.
+ * existed, or an AI scene whose preview predates the AI-origin marker
+ * (PIN-301) — made once from the full image, stored and returned.
  * Only reached past resolveSceneImage's checks, so a hidden or
  * deleted scene never gets one. Two concurrent first requests render
  * identical bytes, so the second put is a harmless overwrite (no
- * precondition needed). Any failure is null: serve the full image.
+ * precondition needed). Any failure gives the stored preview when
+ * there is one, else null: serve the full image.
  */
 async function scenePreview(scene: Scene, imageRef: string, deps: BoardApiDeps): Promise<Buffer | null> {
+  let stored: Buffer | null = null;
   try {
     const ref = buildScenePreviewRef(scene.boardId, scene.id);
-    const stored = await deps.store.get(ref);
-    if (stored) return stored;
+    const kind = scene.kind ?? "ai"; // absent = AI scene (pre-PIN-71)
+    stored = await deps.store.get(ref);
+    if (stored && (kind === "collage" || hasAiMarker(stored))) return stored;
     const full = await deps.store.get(imageRef);
-    if (!full) return null;
-    const preview = await renderScenePreview(full, deps.policy);
+    if (!full) return stored;
+    const preview = await renderScenePreview(full, deps.policy, kind);
     await deps.store.put(ref, preview, "image/webp");
     // PIN-169: a board deleted since the check above loses this put too.
     await sweepDeletedBoardStorage(scene.boardId, deps);
     return preview;
   } catch (error) {
-    console.error("Scene preview failed; serving the full image.", {
+    console.error(`Scene preview failed; serving the ${stored ? "stored preview" : "full image"}.`, {
       sceneId: scene.id,
       error: error instanceof Error ? error.name : "unknown",
     });
-    return null;
+    return stored;
   }
 }

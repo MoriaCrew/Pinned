@@ -23,8 +23,13 @@
   `Policy.scenePreviewMaxPx`, WebP at `Policy.scenePreviewQuality`
   (sharp's 1-100), served by the scene image route with
   `?size=preview` to the board strip. Scenes stored before PIN-133
-  get their preview on its first request. Scene delete and the
-  element-delete cascade remove both objects.
+  get their preview on its first request. The full image keeps the
+  markers Muse Image wrote (XMP and C2PA). An AI scene's preview
+  carries one XMP packet, the IPTC "made by a trained model" marker
+  (`src/server/ai-marker.ts`, PIN-301), and one stored without it is
+  made again on its next request; a resized copy cannot keep a valid
+  C2PA signature. A collage's preview carries no metadata. Scene
+  delete and the element-delete cascade remove both objects.
 - Everything ephemeral lives under the `tmp/` prefix so one bucket
   lifecycle rule covers it. Persistent derived assets (`elements/`,
   `scenes/`) use their own prefixes; nothing persistent goes in `tmp/`.
