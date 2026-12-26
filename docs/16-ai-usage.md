@@ -47,8 +47,9 @@ on SAM 3.1 `/v1/responses` calls; `false` sends `store: false` on
 every concept and tap (point) cut, and `true` sends `store: true`.
 The flag is meant to be set per board (`policyOverrides.samStore`)
 for one live probe, then globally via `POLICY_OVERRIDES_JSON`.
-Muse Image compose already sends `store: false` (`Policy.sceneStore`,
-default false). The SAM lab route does not use the flag.
+There is no such flag for scenes: Muse Image 2 has no `store` option
+(PIN-296, [`19-meta-models.md`](19-meta-models.md)). The SAM lab route
+does not use the flag.
 
 ## Collage reason
 

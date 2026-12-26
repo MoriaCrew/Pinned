@@ -601,7 +601,8 @@ in tests), built once per process in `src/billing/server.ts`
 from `STRIPE_SECRET_KEY` (env name only, via `src/config.ts`)
 with the API version pinned in that one config place
 (`STRIPE_API_VERSION`, typed against the SDK's bundled version
-so an SDK bump fails typecheck until the pin follows). Store
+so an SDK bump fails typecheck until the pin follows; see "API
+version" below). Store
 selection for the PIN-148 stores also landed here, following
 the budget-store pattern (`src/server/checkout-intent-store.ts`,
 `src/server/credit-ledger-store.ts`): Firestore when
@@ -667,6 +668,25 @@ Hosted wiring in this slice was reference-only: dev referenced
 referenced nothing, so no hosted backend took a Stripe payment
 before webhook grants landed. PIN-153 flipped dev (below).
 
+### API version
+
+PIN-290. Requests are pinned to `STRIPE_API_VERSION`
+(`2026-12-16.endive`, stripe SDK 23.4). The registered dev and live
+webhook endpoints were created at `2026-10-28.endive` and stay there:
+an endpoint's version sets how its event payloads are rendered, apart
+from the version our requests use. Stripe's monthly versions inside
+one named major release (here "endive") carry no breaking change, and
+its changelog marks every entry of the two versions between as
+non-breaking.
+
+- **Same major release:** move the SDK, `STRIPE_API_VERSION` and the
+  mirror in `scripts/ensure-stripe-webhook-endpoint.mjs` together, and
+  leave the endpoints alone. A new endpoint means a new signing secret,
+  a bigger risk for payments than an older payload version.
+- **New major release (a new name):** read its breaking changes, then
+  create new endpoints at the new version, store their secrets and
+  disable the old ones. That is an operator step.
+
 ## Stripe webhook
 
 Introduced in PIN-150. `POST /api/billing/stripe/webhook` (Node
@@ -691,7 +711,7 @@ client (`src/billing/stripe-webhook.ts`), so tests verify
 real signatures with the SDK signer and fake only retrievals.
 
 Events registered on the endpoint by PIN-153 (snapshot
-payloads, API version pinned in lockstep with the SDK),
+payloads, at the API version it was created with),
 exactly `STRIPE_WEBHOOK_EVENT_TYPES` in the service:
 
 - `checkout.session.completed`

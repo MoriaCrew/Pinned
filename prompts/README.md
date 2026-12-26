@@ -20,8 +20,11 @@ element, scene, job or cached chips it made).
 - `elements.v1.md` — photo → element list for the Studio namer (PIN-50).
 - `label.v1.md` — photo → main-object label + alt text + safety flags
   (PIN-52 seam; feeds the SAM concept prompt until elements land).
-- `scene.v1.md` — elements + prompt → composed scene, the final
-  `input_text` of the Muse Image compose request (PIN-68).
+- `scene.v2.md` — elements + prompt → composed scene: one prompt that
+  names each attached picture by its `@ImageN` tag, as Muse Image 2
+  takes it (PIN-296).
+- `scene.v1.md` — the same wording as separate text parts for Muse
+  Image 1 (PIN-68), kept for history; superseded by `scene.v2`.
 - `tap-name.v1.md` — one tapped cut-out crop → its pin label,
   description and face flag (PIN-117).
 - `chips.v2.md` — selected pin labels + the viewer's UI language →

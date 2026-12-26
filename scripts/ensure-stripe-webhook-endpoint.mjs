@@ -46,7 +46,7 @@ import {
 } from "./stripe/operator-mode.mjs";
 
 // --- Mirrors of src/billing/webhook-endpoint.ts / src/config.ts / src/server/stripe-webhook.ts — keep in sync. ---
-const API_VERSION = "2026-10-28.endive";
+const API_VERSION = "2026-12-16.endive";
 const EVENTS = [
   "checkout.session.completed",
   "checkout.session.async_payment_succeeded",

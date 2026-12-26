@@ -81,11 +81,11 @@ describe("generatePhotos against a stub endpoint", () => {
     const result = await generatePhotos(items("cat/aye.png", "cat/ben.webp"), { ...s, baseUrl, key: KEY, log: (l) => s.logs.push(l) });
     expect(result).toEqual({ made: [path.join("cat", "aye.webp"), path.join("cat", "ben.webp")], skipped: [], failed: [] });
     expect(seen).toHaveLength(2);
-    expect(seen[0]).toMatchObject({ method: "POST", url: "/v1/images/generations", auth: `Bearer ${KEY}`, body: { model: "muse-image-1.0", size: "1536x1024", n: 1 } });
+    expect(seen[0]).toMatchObject({ method: "POST", url: "/v1/images/generations", auth: `Bearer ${KEY}`, body: { model: "muse-image-2.0", size: "1536x1024", n: 1 } });
     expect(readFileSync(path.join(s.photosDir, "cat", "aye.webp")).equals(webp)).toBe(true);
     const state = JSON.parse(readFileSync(s.stateFile, "utf8"));
     expect(state.generated).toBe(2);
-    expect(state.log[0]).toMatchObject({ out: "aye.webp", model: "muse-image-1.0", size: "1536x1024", requestId: "req-1" });
+    expect(state.log[0]).toMatchObject({ out: "aye.webp", model: "muse-image-2.0", size: "1536x1024", requestId: "req-1" });
     expect(s.logs.join("\n")).not.toContain(KEY);
     expect(s.logs.join("\n")).not.toContain("Casual smartphone photo");
   });

@@ -84,7 +84,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.guard.outputs.enabled == 'true'
         with:
-          node-version: "22"
+          node-version: "24"
           package-manager-cache: false
 
       # Before the auth step and without lifecycle scripts, so no

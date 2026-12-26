@@ -259,3 +259,33 @@ PIN-71 cookies available; disclosed in Linear).
   test). Mock/over-budget remix composites cut-outs OVER the
   parent image, labelled kind "collage" (unit-tested; not
   probed live — hosted dev runs live AI).
+
+## PIN-296 Muse Image 2 against Muse Image 1 (2026-12-25/26, hosted dev)
+
+Method (`docs/21-upkeep.md` §5): six boards from the synthetic photos in
+`eval/fixtures/studio/`, 12 scenes with the C and T6 prompts. Both models
+got the same boards, the same cut-outs and the same prompts, so only the
+image model and its prompt form (`scene.v1` / `scene.v2`) differ. Times are
+request to ready scene, seen from the client. Fidelity was judged by eye,
+side by side; there was no automatic judge.
+
+| | `muse-image-1.0` | `muse-image-2.0` |
+| --- | --- | --- |
+| Scenes ready | 12 of 12 | 12 of 12 |
+| Refused | 0 | 0 (2 scenes with a synthetic person) |
+| Picked things recognisable | 27 of 27 | 27 of 27 |
+| Picked thing cut by the frame, or touching it | 3 scenes (C2, C3 cut; C4 touching) | 0 |
+| Time, mean / max | 14.8 s / 27.8 s | 9.7 s / 12.8 s |
+| Asked 1024x1536, got | 1280x1920 | 1024x1536 |
+| AI-origin markers (XMP `trainedAlgorithmicMedia`, C2PA) | yes | yes (3 of 3 files checked) |
+
+- **Size.** Muse Image 2 returns what it is asked for, so `sceneSize` is now
+  `1280x1920`: the pictures keep the size they had, at the same flat price.
+  Six of the scenes made again at that size (C1, C3, C4, C5, T6-8, R1): all
+  ready, all 1280x1920, 12.8 s mean and 12.9 s max. 13 of 14 picked things
+  recognisable; in C4 the tape measure lost its case and only the tape shows.
+- **Remix** (the duck added to one parent scene): both kept the parent scene.
+- **Look.** Muse Image 2 fills the scene with more props of its own (fruit in
+  the picked bowl, food, books). Two scenes show small made-up lettering, on a
+  mug and on book spines. No display name appeared in any picture.
+- **Cost.** 30 scenes at $0.01, about $0.30, under the dev site's daily budget.

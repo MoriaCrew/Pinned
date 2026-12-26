@@ -212,7 +212,7 @@ describe("startSceneJob happy path (PIN-69)", () => {
 
     expect(job.status).toBe("ready");
     expect(job.prompt).toBe("on a sunny picnic blanket");
-    expect(job.promptVersion).toBe("scene.v1");
+    expect(job.promptVersion).toBe("scene.v2");
     // PIN-180: the flat Muse Image price, not a Spark-token proxy.
     expect(job.costUsd).toBe(MUSE_IMAGE_USD_PER_IMAGE);
     expect(job.costUsd).toBe(0.01);
@@ -228,7 +228,7 @@ describe("startSceneJob happy path (PIN-69)", () => {
       prompt: "on a sunny picnic blanket",
       status: "ready",
       imageRef: job.imageRef,
-      promptVersion: "scene.v1",
+      promptVersion: "scene.v2",
       costUsd: job.costUsd,
     });
     expect((await h.boards.getBoard("board-1"))?.counters.sceneCount).toBe(1);
@@ -237,10 +237,9 @@ describe("startSceneJob happy path (PIN-69)", () => {
     const call = h.calls[0];
     expect(call).toMatchObject({
       prompt: "on a sunny picnic blanket",
-      size: "1024x1536",
-      store: false,
+      size: "1280x1920",
       timeoutMs: 120_000,
-      promptVersion: "scene.v1",
+      promptVersion: "scene.v2",
       sceneInputMode: "flattened",
       boardId: "board-1",
       participantId: "p1",
@@ -686,7 +685,7 @@ describe("remix (PIN-79, docs/11 section 5.7)", () => {
     expect(child.status).toBe("ready");
     expect(child.parentSceneId).toBe(parent.id);
     expect(child.elementIds).toEqual(["el3"]); // NEW pins only
-    expect(child.promptVersion).toBe("scene.v1");
+    expect(child.promptVersion).toBe("scene.v2");
 
     const scene = await h.boards.getScene(child.id);
     // Scene carries the credit union (new first, then parent's) so
@@ -697,7 +696,6 @@ describe("remix (PIN-79, docs/11 section 5.7)", () => {
 
     expect(h.calls).toHaveLength(2);
     const remixCall = h.calls[1];
-    expect(remixCall.store).toBe(false);
     expect(remixCall.parentSceneImageRef).toBe(
       `data:image/png;base64,${Buffer.from(PNG_B64, "base64").toString("base64")}`,
     );
@@ -927,7 +925,7 @@ describe("mock collage fallback (PIN-71)", () => {
     expect(bytes).not.toBeNull();
     // A real collage at Policy.sceneSize, not the mock's 1x1 PNG.
     const meta = await sharp(bytes as Buffer).metadata();
-    expect(meta).toMatchObject({ format: "png", width: 1024, height: 1536 });
+    expect(meta).toMatchObject({ format: "png", width: 1280, height: 1920 });
     const scene = await h.boards.getScene(job.id);
     expect(scene).toMatchObject({ status: "ready", kind: "collage", collageReason: "mock", costUsd: 0 });
     expect(publicScene("board-1", scene!)).toMatchObject({ kind: "collage", collageReason: "mock" });

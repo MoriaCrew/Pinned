@@ -58,6 +58,8 @@
 .facts dd { margin: 0 0 var(--space-1); font: 400 15px/22px var(--font-ui); color: var(--ink); }
 .privacy { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--surface-sunk); }
 .privacy > p { margin: 0; font: 400 15px/22px var(--font-ui); color: var(--ink); }
+.privacy a { color: var(--ink); text-underline-offset: 3px; }
+.privacy a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .foot { margin-top: var(--space-7); padding: var(--space-3) var(--space-4) 0; border-top: 2px dashed var(--line-strong); }

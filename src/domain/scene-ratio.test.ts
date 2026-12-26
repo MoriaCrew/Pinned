@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_POLICY } from "../policy/policy";
 import { parseSceneSize, sceneRatio, validSceneSize } from "./scene-ratio";
 
-const POLICY_SIZE = DEFAULT_POLICY.sceneSize; // "1024x1536"
+const POLICY_SIZE = DEFAULT_POLICY.sceneSize; // 2:3 portrait
 
 describe("parseSceneSize (Policy.sceneSize, PIN-129)", () => {
   it("parses the Policy default and rejects junk", () => {
@@ -22,10 +22,10 @@ describe("sceneRatio (PIN-129)", () => {
   });
 
   it("falls back to Policy.sceneSize for older scenes and slots with no image", () => {
-    expect(sceneRatio(undefined, POLICY_SIZE)).toBe("1024 / 1536");
-    expect(sceneRatio(null, POLICY_SIZE)).toBe("1024 / 1536");
-    expect(sceneRatio({}, POLICY_SIZE)).toBe("1024 / 1536");
-    expect(sceneRatio({ width: 1280 }, POLICY_SIZE)).toBe("1024 / 1536");
+    expect(sceneRatio(undefined, POLICY_SIZE)).toBe("1280 / 1920");
+    expect(sceneRatio(null, POLICY_SIZE)).toBe("1280 / 1920");
+    expect(sceneRatio({}, POLICY_SIZE)).toBe("1280 / 1920");
+    expect(sceneRatio({ width: 1280 }, POLICY_SIZE)).toBe("1280 / 1920");
     expect(sceneRatio({}, "800x600")).toBe("800 / 600");
   });
 
@@ -40,7 +40,7 @@ describe("sceneRatio (PIN-129)", () => {
       { width: "1280", height: "1920" },
     ]) {
       expect(validSceneSize(bad)).toBeNull();
-      expect(sceneRatio(bad, POLICY_SIZE)).toBe("1024 / 1536");
+      expect(sceneRatio(bad, POLICY_SIZE)).toBe("1280 / 1920");
     }
   });
 

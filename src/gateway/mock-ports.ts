@@ -7,7 +7,7 @@ import "server-only";
 import { fixedSceneChips } from "../domain/chips";
 import { mockGateway } from "./mock-gateway";
 import {
-  buildSceneResponsesBody,
+  buildSceneEditBody,
   buildSegmentPromptText,
   normalizeChips,
   normalizeElements,
@@ -123,7 +123,7 @@ export const mockSceneComposer: SceneComposer = {
   async composeScene(input) {
     // Same validation as the Meta builder (model id is a dummy here:
     // the mock never sends the body anywhere).
-    const built = buildSceneResponsesBody(input, "mock-image");
+    const built = buildSceneEditBody(input, "mock-image");
     if (built.status !== "ready") return built;
     return {
       status: "ready",

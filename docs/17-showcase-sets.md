@@ -111,7 +111,10 @@ model bake-off.
 
 ## 2. Make the source photos
 
-Model: Muse Image (`muse-image-1.0`, the spike's pick), text to image:
+Model: Muse Image, text to image. The shipped sets were made with
+`muse-image-1.0`; the script now defaults to the app's `muse-image-2.0`
+(PIN-296), not yet used for a set, so look at the first photo before
+making the rest:
 `POST {META_API_BASE_URL}/images/generations` with
 `{ model, prompt, size, n: 1 }`. The key is the operator's
 `META_API_KEY`, read from an env file kept outside the repo. Never copy

@@ -5,6 +5,7 @@ import "server-only";
  * - Base https://api.meta.ai/v1, Bearer [REDACTED], OpenAI-style errors
  *   (verified live: GET /models without a key -> 401 invalid_api_key)
  * - Muse Spark + Muse Image: OpenAI-compatible endpoints
+ *   (Muse Image 2: the images endpoints only, PIN-296)
  * - SAM 3.1: Responses API only (separate transport below)
  * Standard model IDs only; *-contributor variants are never used
  * for player photos. No provider SDK: plain fetch so a partner
@@ -16,7 +17,7 @@ import type {
   SamSegment,
 } from "./model-gateway";
 import {
-  buildSceneResponsesBody,
+  buildSceneEditBody,
   elementsSystemPrompt,
   chipsSystemPrompt,
   generatedImageCount,
@@ -180,7 +181,7 @@ export class MetaGateway implements ModelGateway {
         operation === "segmentObject"
           ? 1
           : operation === "composeScene"
-            ? generatedImageCount(json.output)
+            ? generatedImageCount(json.data)
             : undefined,
     });
     return json;
@@ -311,27 +312,27 @@ export class MetaGateway implements ModelGateway {
   }
 
   /**
-   * Muse Image compose (prompts/scene.v1.md, PIN-68): one
-   * /v1/responses call built by buildSceneResponsesBody (label +
-   * flattened image per element, prompt last, image_generation
-   * tool only, store from Policy). HTTP 200 with no populated
-   * image_generation_call item is a refusal (sceneImageOutcome),
-   * returned as data — transport/HTTP errors still throw and the
-   * port adapter classifies them.
+   * Muse Image 2 compose (prompts/scene.v2.md, PIN-296): one JSON
+   * /v1/images/edits call built by buildSceneEditBody (the flattened
+   * images in order, one prompt naming each by its @ImageN tag). The
+   * endpoint offers no `store` option, so what Meta keeps follows its
+   * terms (docs/19, /privacy). A refusal is HTTP 400
+   * content_policy_violation: it throws like every HTTP error and the
+   * port adapter classifies it as refused.
    */
   async composeScene(
     input: ComposeSceneInput,
   ): Promise<PortOutcome<{ imageBase64: string }>> {
-    const built = buildSceneResponsesBody(input, this.options.imageModel);
+    const built = buildSceneEditBody(input, this.options.imageModel);
     if (built.status !== "ready") return built;
     const json = await this.request(
       "composeScene",
       this.options.imageModel,
-      "/responses",
+      "/images/edits",
       built.value as unknown as Json,
       input.timeoutMs,
     );
-    return sceneImageOutcome(json.output);
+    return sceneImageOutcome(json.data);
   }
 
   /**

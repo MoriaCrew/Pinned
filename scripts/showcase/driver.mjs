@@ -15,7 +15,7 @@ import path from "node:path";
 import { BudgetError, resolveScenePicks } from "./spec.mjs";
 
 /** Mirrors DEFAULT_META_MODELS in src/config.ts (PIN-59); a test keeps the two in step. */
-export const DEFAULT_MODELS = Object.freeze({ spark: "muse-spark-1.3", sam: "sam-3.1", image: "muse-image-1.0" });
+export const DEFAULT_MODELS = Object.freeze({ spark: "muse-spark-1.3", sam: "sam-3.1", image: "muse-image-2.0" });
 
 const LOCAL_BASE_RE = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/;
 const MIME = { ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg" };
