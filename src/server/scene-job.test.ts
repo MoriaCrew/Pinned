@@ -1309,4 +1309,27 @@ describe("the AI-origin marker on scene previews (PIN-301)", () => {
     expect((await served(h, ai.id)).bytes).toEqual(plain);
     vi.restoreAllMocks();
   });
+
+  it("a failed remake serves the stored preview and tries again on the next request", async () => {
+    const h = await markerHarness();
+    const job = await start(h);
+    const ref = buildScenePreviewRef("board-1", job.id);
+    const plain = await picture().webp().toBuffer();
+    await h.store.put(ref, plain, "image/webp");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    // The full image cannot be read, then the new preview cannot be written.
+    const read = h.store.get.bind(h.store);
+    const get = vi.spyOn(h.store, "get").mockImplementation(async (target) => {
+      if (target === job.imageRef) throw new Error(`gs://bucket/${target}`);
+      return read(target);
+    });
+    expect(await served(h, job.id)).toEqual({ bytes: plain, contentType: "image/webp" });
+    get.mockRestore();
+    vi.spyOn(h.store, "put").mockRejectedValueOnce(new Error(`gs://bucket/${ref}`));
+    expect(await served(h, job.id)).toEqual({ bytes: plain, contentType: "image/webp" });
+    expect(log).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(log.mock.calls)).not.toContain("scenes/");
+    expect(await metadata((await served(h, job.id)).bytes)).toEqual(MARKER_ONLY);
+    vi.restoreAllMocks();
+  });
 });

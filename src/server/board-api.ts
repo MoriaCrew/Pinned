@@ -1554,13 +1554,15 @@ export async function resolveSceneImage(
  * Only reached past resolveSceneImage's checks, so a hidden or
  * deleted scene never gets one. Two concurrent first requests render
  * identical bytes, so the second put is a harmless overwrite (no
- * precondition needed). Any failure is null: serve the full image.
+ * precondition needed). Any failure gives the stored preview when
+ * there is one, else null: serve the full image.
  */
 async function scenePreview(scene: Scene, imageRef: string, deps: BoardApiDeps): Promise<Buffer | null> {
+  let stored: Buffer | null = null;
   try {
     const ref = buildScenePreviewRef(scene.boardId, scene.id);
     const kind = scene.kind ?? "ai"; // absent = AI scene (pre-PIN-71)
-    const stored = await deps.store.get(ref);
+    stored = await deps.store.get(ref);
     if (stored && (kind === "collage" || hasAiMarker(stored))) return stored;
     const full = await deps.store.get(imageRef);
     if (!full) return stored;
@@ -1570,10 +1572,10 @@ async function scenePreview(scene: Scene, imageRef: string, deps: BoardApiDeps):
     await sweepDeletedBoardStorage(scene.boardId, deps);
     return preview;
   } catch (error) {
-    console.error("Scene preview failed; serving the full image.", {
+    console.error(`Scene preview failed; serving the ${stored ? "stored preview" : "full image"}.`, {
       sceneId: scene.id,
       error: error instanceof Error ? error.name : "unknown",
     });
-    return null;
+    return stored;
   }
 }
