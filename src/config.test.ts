@@ -70,7 +70,7 @@ describe("parseConfig (FR8 fail-closed defaults)", () => {
     expect(cfg.plusMode).toBe("stripe");
     expect(cfg.stripeSecretKey).toBe("rk_test_x");
     expect(cfg.stripeApiVersion).toBe(STRIPE_API_VERSION);
-    expect(STRIPE_API_VERSION).toBe("2026-10-28.endive");
+    expect(STRIPE_API_VERSION).toBe("2026-12-16.endive");
     // Webhook signing secret (PIN-150): trimmed passthrough,
     // null when unset/empty, and never enables stripe by itself.
     expect(cfg.stripeWebhookSecret).toBe("whsec_test_x");
