@@ -17,7 +17,7 @@ export const ISSUES_URL = `${SOURCE_URL}/issues`;
 /** Meta's terms for its model API; section 4.4 covers what Meta keeps. */
 export const META_TERMS_URL = "https://dev.meta.ai/legal/terms-of-service";
 /** Date shown under the title; change it whenever the text changes (history lives in git). */
-export const LEGAL_UPDATED = "25 December 2026";
+export const LEGAL_UPDATED = "26 December 2026";
 
 /** "1 day" / "30 days": the English body's own plural. */
 export function plural(n: number, unit: string): string {

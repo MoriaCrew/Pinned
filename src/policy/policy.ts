@@ -348,11 +348,13 @@ export const PolicySchema = z
     uploadMaxPx: z.number().int().positive().default(1600),
     uploadJpegQuality: z.number().min(0.1).max(1).default(0.85),
     faces: z.enum(["allow", "note", "block"]).default("note"),
-    // PIN-50 locks: flattened won T2; portrait verified.
+    // PIN-50 lock: flattened won T2.
     sceneInputMode: z
       .enum(["flattened", "transparent", "whole"])
       .default("flattened"),
-    sceneSize: SceneSize.default("1024x1536"),
+    // PIN-296: Muse Image 2 returns the size it is asked for, where
+    // Muse Image 1 answered 1024x1536 with 1280x1920. Same price.
+    sceneSize: SceneSize.default("1280x1920"),
     /**
      * SAM `/v1/responses` `store` flag (PIN-213). docs/11 decided
      * `store: false` everywhere, but the SAM call has never sent

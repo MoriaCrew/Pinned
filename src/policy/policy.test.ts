@@ -9,7 +9,7 @@ import {
 describe("Policy (PIN-59, docs/11 §5.1)", () => {
   it("defaults carry the PIN-50 locks", () => {
     expect(DEFAULT_POLICY.sceneInputMode).toBe("flattened");
-    expect(DEFAULT_POLICY.sceneSize).toBe("1024x1536");
+    expect(DEFAULT_POLICY.sceneSize).toBe("1280x1920");
     // PIN-129: prints fall back to this shape, so a malformed size fails closed.
     expect(resolvePolicy(null, { sceneSize: " 1536x1024 " }).sceneSize).toBe("1536x1024");
     for (const bad of ["portrait", "0x1536", "1024×1536", "auto"]) {

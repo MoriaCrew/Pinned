@@ -127,7 +127,7 @@ Since Dec 25 2026 (PIN-296); before that, `muse-image-1.0` with `scene.v1` on `/
 - Prompt: `prompts/scene.v2.md`, built by `buildSceneEditBody` (`sceneElementLabel`,
   `scenePromptText`, `PARENT_SCENE_LABEL`); job in `src/server/scene-job.ts`.
 - Policy: `pinsPerScene` (1–4), `sceneInputMode` (`flattened`), `sceneSize`
-  (`1024x1536`), `timeoutsMs.scene` (120 s), `scenePromptMaxChars`
+  (`1280x1920`), `timeoutsMs.scene` (120 s), `scenePromptMaxChars`
   (500), `flattenedMaxPx` (1,024), `scenesPerParticipantPerDay` (10),
   `scenesPerBoardPerDay` (40), and `credits.*` when credits are on.
 - Sent: `POST /images/edits` with only `model`, `prompt`, `images` and `size`. The
@@ -147,8 +147,9 @@ Since Dec 25 2026 (PIN-296); before that, `muse-image-1.0` with `scene.v1` on `/
   friendly line, priced $0. Over budget, AI off or no creations left: a free collage of the cut-outs made
   with sharp (`kind: "collage"` plus a `collageReason`), never debited. Under `AI_MOCK=1`
   every scene is a collage; the fixture adapter replays recorded scenes, refusals included.
-- Evidence for Muse Image 2: compared with Muse Image 1 on the same boards and cut-outs
-  on the dev site (`eval/studio-findings.md`, PIN-296).
+- Evidence for Muse Image 2 (`eval/studio-findings.md`, PIN-296): the same 12 scenes from
+  the same cut-outs on the dev site, 27 of 27 picked things recognisable, none refused, 9.7 s
+  mean and 12.8 s max against 14.8 s and 27.8 s for Muse Image 1 on the same day.
 - Evidence for Muse Image 1 (`eval/studio-findings.md`): fidelity 4.86/5 over 14 composed things, judged
   by Spark as a proxy (T1); flattened inputs 5.00 against 4.89 for transparent and
   whole-photo (T2); 14.4 s mean, 27.2 s max over 25 scenes (T4); 0 of 10 harmless prompts

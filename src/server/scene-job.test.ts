@@ -237,7 +237,7 @@ describe("startSceneJob happy path (PIN-69)", () => {
     const call = h.calls[0];
     expect(call).toMatchObject({
       prompt: "on a sunny picnic blanket",
-      size: "1024x1536",
+      size: "1280x1920",
       timeoutMs: 120_000,
       promptVersion: "scene.v2",
       sceneInputMode: "flattened",
@@ -925,7 +925,7 @@ describe("mock collage fallback (PIN-71)", () => {
     expect(bytes).not.toBeNull();
     // A real collage at Policy.sceneSize, not the mock's 1x1 PNG.
     const meta = await sharp(bytes as Buffer).metadata();
-    expect(meta).toMatchObject({ format: "png", width: 1024, height: 1536 });
+    expect(meta).toMatchObject({ format: "png", width: 1280, height: 1920 });
     const scene = await h.boards.getScene(job.id);
     expect(scene).toMatchObject({ status: "ready", kind: "collage", collageReason: "mock", costUsd: 0 });
     expect(publicScene("board-1", scene!)).toMatchObject({ kind: "collage", collageReason: "mock" });
