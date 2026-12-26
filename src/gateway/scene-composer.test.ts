@@ -104,7 +104,7 @@ describe("scene builder (PIN-296, prompts/scene.v2.md)", () => {
   it("sends the images in order and one prompt naming each by its tag, instruction last", () => {
     const body = built();
     expect(body.model).toBe("muse-image-2.0");
-    expect(body.size).toBe("1024x1536");
+    expect(body.size).toBe("1280x1920");
     expect(body.images).toEqual([
       { image_url: "data:image/jpeg;base64,TEALMUGFLAT" },
       { image_url: "data:image/jpeg;base64,DUCKFLAT" },

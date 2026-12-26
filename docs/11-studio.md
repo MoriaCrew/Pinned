@@ -177,7 +177,7 @@ object. The defaults below are proposals; tune them from evidence.
 | `workingCopyTtlHours` | 24 (see A6 in §5.5) |
 | `faces` | `note` |
 | `sceneInputMode` | `flattened` (slice 0 decides) |
-| `sceneSize` | portrait (check which values are accepted) |
+| `sceneSize` | `1280x1920` (PIN-296; `1024x1536` before, which Muse Image 1 enlarged to 1280x1920 itself) |
 | Timeouts in ms: Spark / SAM / scene | 30,000 / 20,000 / 120,000 |
 | Retries on 429/5xx | 1 |
 | Daily AI budget | the existing `AI_DAILY_BUDGET_USD` (see A2) |
