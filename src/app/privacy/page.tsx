@@ -3,7 +3,7 @@ import { getConfig } from "../../config";
 import { t, tf } from "../../i18n";
 import { getLocale } from "../../i18n/server";
 import { getPolicy } from "../../policy/server";
-import { ContactSection, LegalSection, LegalShell, SOURCE_URL, plural } from "../_legal/LegalParts";
+import { ContactSection, LegalSection, LegalShell, META_TERMS_URL, SOURCE_URL, plural } from "../_legal/LegalParts";
 
 // Runtime env (LEGAL_CONTACT_EMAIL, AUTH_MODE, PLUS_MODE, Policy
 // overrides) decides parts of the text: render per request.
@@ -36,10 +36,6 @@ export default async function PrivacyPage() {
         : payments
           ? "Stripe's checkout page is run by Stripe under its own cookie and privacy policies."
           : null;
-  // Which calls send `store: false` (Policy sceneStore; samStore since PIN-213, unset = no flag sent).
-  const noStore = [policy.samStore === false ? "cutting things out" : null, policy.sceneStore ? null : "making a scene"]
-    .filter(Boolean)
-    .join(" and ");
   return (
     <LegalShell locale={locale} title={t(locale, "legal.privacyTitle")} current="privacy">
       <LegalSection id="who" title="Who runs Pinneds">
@@ -124,7 +120,7 @@ export default async function PrivacyPage() {
             <strong>SAM 3.1:</strong> the working copy, to cut each thing out.
           </li>
           <li>
-            <strong>Muse Image:</strong> the cut-outs picked for a scene, their names, the names of the people
+            <strong>Muse Image 2:</strong> the cut-outs picked for a scene, their names, the names of the people
             who pinned them and the idea (for a remix, also the scene being remixed), to make the scene.
           </li>
           <li>
@@ -134,8 +130,14 @@ export default async function PrivacyPage() {
         </ul>
         <p>
           We use Meta&apos;s API in its Standard mode, where Meta does not use this data to train its models. That
-          does not mean Meta stores nothing: what Meta keeps, and for how long, is set by Meta&apos;s own terms.
-          {noStore ? ` When ${noStore}, we also ask Meta not to store the request.` : null}
+          does not mean Meta stores nothing: what Meta keeps, and for how long, is set by{" "}
+          <a href={META_TERMS_URL}>Meta&apos;s own terms</a>.
+          {/* Policy samStore (PIN-213): said only while the cut-out call sends `store: false`. */}
+          {policy.samStore === false ? " When cutting things out, we also ask Meta not to store the request." : null}
+        </p>
+        <p>
+          Scenes are made with Muse Image 2, which gives us no way to ask Meta not to store a request. So Meta may
+          keep what we send to make a scene (the cut-outs, the names and the idea listed above) as its terms allow.
         </p>
         <p>
           AI can be wrong or say no: names, cut-outs and scenes are generated, and Meta&apos;s safety checks may
@@ -249,6 +251,10 @@ export default async function PrivacyPage() {
         <p>
           When this page changes, the date at the top changes too. Every version is public in the
           repository&apos;s history.
+        </p>
+        <p>
+          December 2026: scenes moved from Muse Image 1 to Muse Image 2. With the earlier model we asked Meta not to
+          store scene requests; the new one has no such setting (see AI processing).
         </p>
       </LegalSection>
 

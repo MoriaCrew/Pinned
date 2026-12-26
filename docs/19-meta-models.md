@@ -13,13 +13,13 @@ this page: change both together.
 | --- | --- | --- | --- | --- |
 | Muse Spark | `muse-spark-1.3` (`META_MODEL_SPARK`) | `ElementNamer`, `TapNamer`, `ChipSuggester` | `elements.v1`, `tap-name.v1`, `chips.v2` | $1.25 in / $4.25 out per 1M tokens |
 | SAM 3.1 | `sam-3.1` (`META_MODEL_SAM`) | `Segmenter` | none: the concept is the prompt | $2.50 per 1,000 images |
-| Muse Image | `muse-image-1.0` (`META_MODEL_IMAGE`) | `SceneComposer` | `scene.v1` | flat $0.01 per generated image |
+| Muse Image 2 | `muse-image-2.0` (`META_MODEL_IMAGE`) | `SceneComposer` | `scene.v2` | flat $0.01 per returned image |
 | Muse Voice Transcribe | `muse-voice-transcribe-1.0` (`META_MODEL_VOICE`) | `SpeechTranscriber` | none: speech to text | $3 per 1,000 audio-minutes |
 | Muse Spark Open (Baseten) | `meta-models/muse-spark-open-1026` (`I18N_MODEL`) | `scripts/i18n-translate.mjs`, build time only | `translate-ui.v1`, `review-ui.v1` | tokens, capped by `--max-usd` |
 
 Runtime IDs come from `src/config.ts` (`DEFAULT_META_MODELS`, overridable by env);
 `Policy.models` only labels the AI call log. Prices live in `src/gateway/costs.ts` (Meta
-list prices, Oct 30). Every dollar figure here is an estimate; the provider dashboard is
+list prices, Oct 30; Muse Image 2 checked Dec 25). Every dollar figure here is an estimate; the provider dashboard is
 authoritative.
 
 ## The shared path for every runtime call
@@ -120,30 +120,42 @@ the route passes `getLocale()` down, and the prompt names the language
   pins took 10.6 s mean, 17.2 s max locally (T4) and 13.2 s mean on hosted dev (PIN-67);
   about $0.02 a photo with Spark naming (T5).
 
-## Muse Image (`muse-image-1.0`, `SceneComposer`)
+## Muse Image 2 (`muse-image-2.0`, `SceneComposer`)
 
-- Prompt: `prompts/scene.v1.md`, built by `buildSceneResponsesBody` (`sceneElementLabel`,
+Since Dec 25 2026 (PIN-296); before that, `muse-image-1.0` with `scene.v1` on `/responses`.
+
+- Prompt: `prompts/scene.v2.md`, built by `buildSceneEditBody` (`sceneElementLabel`,
   `scenePromptText`, `PARENT_SCENE_LABEL`); job in `src/server/scene-job.ts`.
 - Policy: `pinsPerScene` (1–4), `sceneInputMode` (`flattened`), `sceneSize`
-  (`1024x1536`), `sceneStore` (`false`), `timeoutsMs.scene` (120 s), `scenePromptMaxChars`
+  (`1280x1920`), `timeoutsMs.scene` (120 s), `scenePromptMaxChars`
   (500), `flattenedMaxPx` (1,024), `scenesPerParticipantPerDay` (10),
   `scenesPerBoardPerDay` (40), and `credits.*` when credits are on.
-- Sent: `POST /responses` with only `model`, `store`, `input` and
-  `tools: [{type: "image_generation", size}]`. Per pin a text label
-  "Element N (from <display name>): label" (plus the description when it differs from the
-  label), then the flattened cut-out; the idea comes last. Owners' display names reach
-  Muse Image only as these credit labels.
-- Remix: the parent scene image goes first with the base-scene label, then the new pins.
-  Stateless: no `previous_response_id`, and `store` is always `false` for a remix.
-- Refusal: HTTP 200 with no image is `refused` (`sceneImageOutcome`): a friendly line,
-  priced $0. Over budget, AI off or no creations left: a free collage of the cut-outs made
+- Sent: `POST /images/edits` with only `model`, `prompt`, `images` and `size`. The
+  flattened cut-outs go in `images` as inline data; the prompt has one line per picture,
+  "@ImageN - Element N (from <display name>): label" (plus the description when it differs
+  from the label), and the idea last. Owners' display names reach Muse Image only as these
+  credit labels. An `@Image1` someone typed themselves loses its `@`.
+- Storage: **the endpoint has no `store` option**, so unlike Muse Image 1 we cannot ask
+  Meta not to store a scene request. What Meta keeps follows its terms, which name no
+  period. `/privacy` says this; change both together. Zero data retention exists only for
+  teams Meta has approved for it; we do not claim it.
+- Not sent: `safety_identifier` (Meta recommends a hashed user id; we would rather not
+  send an id at all). Meta answers 400 if it ever makes one mandatory for the team.
+- Remix: the parent scene goes first with the base-scene line, then the new pins. The API
+  keeps no history between requests.
+- Refusal: HTTP 400 `content_policy_violation` (or a 200 with no image) is `refused`: a
+  friendly line, priced $0. Over budget, AI off or no creations left: a free collage of the cut-outs made
   with sharp (`kind: "collage"` plus a `collageReason`), never debited. Under `AI_MOCK=1`
   every scene is a collage; the fixture adapter replays recorded scenes, refusals included.
-- Evidence (`eval/studio-findings.md`): fidelity 4.86/5 over 14 composed things, judged
+- Evidence for Muse Image 2 (`eval/studio-findings.md`, PIN-296): the same 12 scenes from
+  the same cut-outs on the dev site, 27 of 27 picked things recognisable, none refused, 9.7 s
+  mean against 14.8 s for Muse Image 1. That was at 1024x1536; six scenes at today's
+  1280x1920 took 12.8 s mean, with 13 of 14 things recognisable.
+- Evidence for Muse Image 1 (`eval/studio-findings.md`): fidelity 4.86/5 over 14 composed things, judged
   by Spark as a proxy (T1); flattened inputs 5.00 against 4.89 for transparent and
   whole-photo (T2); 14.4 s mean, 27.2 s max over 25 scenes (T4); 0 of 10 harmless prompts
   refused, 3 of them with synthetic people (T6); a live remix in 27.9 s (PIN-79).
-- Showcase photos: Muse Image also made the source photos of the try-on and cat landing
+- Showcase photos: Muse Image 1 made the source photos of the try-on and cat landing
   sets, text to image through `POST /images/generations`, run by the operator outside the
   app (`docs/17-showcase-sets.md` §2). Their cut-outs and scenes came from this app's
   pipeline: 8 of 8 scenes ready, 15.9 s mean (`eval/showcase/README.md`).
@@ -185,13 +197,13 @@ the route passes `getLocale()` down, and the prompt names the language
 | Tap name | one flattened cut-out | the rest of the photo |
 | Chips | pin labels, the UI language code | images, display names |
 | SAM cut | working copy + concept or point | the original upload, EXIF |
-| Compose | flattened cut-outs (plus the parent scene for a remix), labels with owners' display names, the idea; `store: false` | original photos, board links |
+| Compose | flattened cut-outs (plus the parent scene for a remix), labels with owners' display names, the idea | original photos, board links |
 | Dictation | the WAV clip, held in memory only | anything stored afterwards |
 
 Every runtime call runs in Standard mode: not used for training, which is not the same as
-not stored (`docs/11` §4). Only the Muse Image compose call sends `store: false`; we make
-no "zero data retention" claim. SAM cuts can send `store: false` too through `Policy.samStore`
-(unset today), once a live probe shows SAM accepts it (`docs/16`).
+not stored (`docs/11` §4). No call sends `store: false` today: Muse Image 2 has no such option,
+and SAM cuts could through `Policy.samStore` (unset), once a live probe shows SAM accepts it
+(`docs/16`). We make no "zero data retention" claim.
 
 ## Not made with Meta models
 

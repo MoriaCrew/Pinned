@@ -92,7 +92,6 @@
   "models.open.never": "Qualsiasi cosa aggiungi tu: l'app non lo chiama mai.",
   "models.originals": "La foto che carichi non viene mai conservata. Pinneds lavora da una copia temporanea senza dettagli nascosti come la posizione; ciò che resta sono i ritagli e le scene.",
   "models.standardMode": "Ogni chiamata a Meta avviene in modalità Standard: i tuoi dati non vengono usati per l'addestramento, cosa diversa dal non conservarli. Non affermiamo una conservazione zero dei dati.",
-  "models.noStore": "Per le scene, Pinneds chiede anche a Meta di non conservare la richiesta (store: false).",
   "models.builtTitle": "Costruito con gli strumenti Meta",
   "models.builtBody": "Muse Spark Open ha tradotto questo sito nelle sue altre {n} lingue al momento della costruzione. L'app stessa è stata costruita con l'agente di coding Muse Code di Meta, e il suo core notturno girava su Muse Wonder Full.",
   "models.technical": "Dettagli tecnici",

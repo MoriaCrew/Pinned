@@ -10,7 +10,7 @@ export type AuthMode = "link-only" | "optional";
 export const DEFAULT_META_MODELS = {
   spark: "muse-spark-1.3",
   sam: "sam-3.1",
-  image: "muse-image-1.0",
+  image: "muse-image-2.0",
   voice: "muse-voice-transcribe-1.0",
 } as const;
 
@@ -201,9 +201,11 @@ function parseHttpsUrl(value: string | undefined): string | null {
 /**
  * The one place the Stripe API version is pinned (PIN-149).
  * Matches the bundled stripe SDK's ApiVersion; a config test
- * fails if an SDK bump moves it without this following.
+ * fails if an SDK bump moves it without this following. The two
+ * registered webhook endpoints render events at their own, older
+ * version of the same major release (docs/15, "API version").
  */
-export const STRIPE_API_VERSION = "2026-10-28.endive" as const;
+export const STRIPE_API_VERSION = "2026-12-16.endive" as const;
 
 function nonEmpty(value: string | undefined): string | null {
   const trimmed = value?.trim();

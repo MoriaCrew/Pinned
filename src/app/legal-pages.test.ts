@@ -21,7 +21,7 @@ vi.mock("../i18n/server", () => ({ getLocale: async () => state.locale }));
 
 const { default: PrivacyPage, generateMetadata: privacyMetadata } = await import("./privacy/page");
 const { default: TermsPage, generateMetadata: termsMetadata } = await import("./terms/page");
-const { ISSUES_URL, SOURCE_URL } = await import("./_legal/LegalParts");
+const { ISSUES_URL, META_TERMS_URL, SOURCE_URL } = await import("./_legal/LegalParts");
 
 const privacy = async () => renderToStaticMarkup(await PrivacyPage());
 const terms = async () => renderToStaticMarkup(await TermsPage());
@@ -91,19 +91,23 @@ describe("privacy page (PIN-26)", () => {
     expect(text(await privacy())).toContain("deleted 1 day after the request");
   });
 
-  it("never claims zero retention, and says store:false only when Policy sends it", async () => {
+  it("never claims zero retention, and never says we ask Meta not to store a scene (PIN-296)", async () => {
     for (const html of [await privacy(), await terms()]) {
       expect(html).not.toMatch(/zero[- ]?(data[- ])?retention/i);
       expect(html).not.toMatch(/Meta (never|does not|doesn't) (store|keep)/i);
     }
-    // Defaults: scenes send store:false, SAM sends no flag (PIN-213).
-    expect(text(await privacy())).toContain("When making a scene, we also ask Meta not to store the request.");
+    // Muse Image 2 has no such option, whatever Policy says about the cut-outs.
+    const scenes = "Scenes are made with Muse Image 2, which gives us no way to ask Meta not to store a request.";
+    const cutouts = "When cutting things out, we also ask Meta not to store the request.";
+    const html = await privacy();
+    expect(html).toContain(`<a href="${META_TERMS_URL}">`);
+    expect(text(html)).toContain(scenes);
+    expect(text(html)).toContain("scenes moved from Muse Image 1 to Muse Image 2");
+    // Default: the SAM call sends no flag (PIN-213), so nothing is claimed for it.
+    expect(text(html)).not.toContain("we also ask Meta not to store");
     state.policy = resolvePolicy({ samStore: false });
-    expect(text(await privacy())).toContain("When cutting things out and making a scene, we also ask Meta");
-    state.policy = resolvePolicy({ samStore: false, sceneStore: true });
-    expect(text(await privacy())).toContain("When cutting things out, we also ask Meta");
-    state.policy = resolvePolicy({ sceneStore: true });
-    expect(text(await privacy())).not.toContain("ask Meta not to store");
+    expect(text(await privacy())).toContain(cutouts);
+    expect(text(await privacy())).toContain(scenes);
   });
 
   it("shows sign-in and payment lines only where this deploy has them", async () => {
@@ -142,7 +146,7 @@ describe("privacy page (PIN-26)", () => {
     const glued = /[a-z)]\.(?:<!-- -->)?[A-Z]/;
     const variants: Array<[Partial<AppConfig>, Policy | null]> = [
       [{ authMode: "optional", plusMode: "stripe" }, resolvePolicy({ credits: { enabled: true }, samStore: false })],
-      [{ authMode: "link-only", plusMode: "off" }, resolvePolicy({ sceneStore: true, faces: "allow" })],
+      [{ authMode: "link-only", plusMode: "off" }, resolvePolicy({ faces: "allow" })],
     ];
     for (const [cfg, policy] of variants) {
       state.cfg = { ...state.cfg, ...cfg };

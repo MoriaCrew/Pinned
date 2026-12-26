@@ -187,7 +187,6 @@ describe("decorator chain: budget (PIN-61)", () => {
       elements: [],
       prompt: "s",
       size: "1024x1536",
-      store: false,
       timeoutMs: 120_000,
       promptVersion: "scene.v1",
       labelMaxChars: DEFAULT_POLICY.elementLabelMaxChars,
@@ -661,7 +660,6 @@ describe("decorator chain: AiCallLog (PIN-61)", () => {
       elements: [],
       prompt: "a scene",
       size: "1024x1536",
-      store: false,
       timeoutMs: 120_000,
       promptVersion: "scene.v1",
       labelMaxChars: DEFAULT_POLICY.elementLabelMaxChars,
@@ -694,7 +692,6 @@ describe("decorator chain: AiCallLog (PIN-61)", () => {
       elements: [],
       prompt: "s",
       size: "1024x1536",
-      store: false,
       timeoutMs: 120_000,
       promptVersion: "scene.v1",
       labelMaxChars: DEFAULT_POLICY.elementLabelMaxChars,
@@ -824,7 +821,7 @@ describe("AiCallLog v2 attribution (PIN-137)", () => {
       { composer, suggester, policy: resolvePolicy({ dailyBudgetUsd: 0 }) },
     );
     await ports.sceneComposer!.composeScene({
-      elements: [], prompt: "s", size: "1024x1536", store: false,
+      elements: [], prompt: "s", size: "1024x1536",
       timeoutMs: 1, promptVersion: "scene.v1", labelMaxChars: DEFAULT_POLICY.elementLabelMaxChars,
       boardId: "b1", participantId: "p1", sceneId: "scene-1", jobId: "scene-1",
     });

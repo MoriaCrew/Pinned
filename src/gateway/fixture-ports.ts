@@ -11,7 +11,7 @@ import "server-only";
  */
 import type { SamSegment } from "./model-gateway";
 import {
-  buildSceneResponsesBody,
+  buildSceneEditBody,
   buildSegmentPromptText,
   normalizeElements,
   normalizeTapName,
@@ -193,7 +193,7 @@ export function fixtureChipSuggester(): ChipSuggester {
 export function fixtureSceneComposer(fixtures: StudioFixtures): SceneComposer {
   return {
     async composeScene(input) {
-      const built = buildSceneResponsesBody(input, "fixture-image");
+      const built = buildSceneEditBody(input, "fixture-image");
       if (built.status !== "ready") return built;
       const scenes = fixtures.scenes ?? [];
       const scene = input.fixtureSceneId

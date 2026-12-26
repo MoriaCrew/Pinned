@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import { LOCALES, t, tf, type Locale, type MessageKey } from "../../i18n";
 import { getLocale } from "../../i18n/server";
-import { getPolicy } from "../../policy/server";
 import { ButtonLink, Icon, Tag, Wordmark, type IconName } from "../../ui";
 import { SiteLinks } from "../_legal/LegalParts";
 import { MODEL_NAMES, MODELS_DOC_URL } from "./models.data";
 import { ModelsWalkthrough } from "./ModelsWalkthrough";
 import styles from "./models.module.css";
 
-// Policy (sceneStore) decides one line: render per request, like /privacy.
+// The page follows the visitor's language: render per request, like /privacy.
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -81,8 +80,10 @@ export default async function ModelsPage() {
           </ul>
           <div className={styles.privacy}>
             <p>{t(locale, "models.originals")}</p>
-            <p>{t(locale, "models.standardMode")}</p>
-            {getPolicy().sceneStore ? null : <p>{t(locale, "models.noStore")}</p>}
+            {/* Nothing here may say a scene request is not stored: Muse Image 2 has no such option (PIN-296). */}
+            <p>
+              {t(locale, "models.standardMode")} <a href="/privacy#ai">{t(locale, "footer.privacy")}</a>
+            </p>
           </div>
         </section>
 

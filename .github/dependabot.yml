@@ -17,3 +17,7 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # The types follow the runtime we host on (engines.node), not the newest Node.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]

@@ -92,7 +92,6 @@
   "models.open.never": "Alles, was du hinzufügst: Die App ruft es nie auf.",
   "models.originals": "Das Foto, das du hochlädst, wird nie gespeichert. Pinneds arbeitet mit einer temporären Kopie ohne versteckte Details wie den Ort; was bleibt, sind die Freisteller und Szenen.",
   "models.standardMode": "Jeder Aufruf an Meta läuft im Standardmodus: Deine Daten werden nicht zum Training genutzt – das ist nicht dasselbe wie nicht gespeichert. Wir behaupten nicht, dass nichts gespeichert wird.",
-  "models.noStore": "Für Szenen bittet Pinneds Meta zusätzlich, die Anfrage nicht zu speichern (store: false).",
   "models.builtTitle": "Gebaut mit Meta-Tools",
   "models.builtBody": "Muse Spark Open hat diese Seite beim Bau in ihre {n} anderen Sprachen übersetzt. Die App selbst wurde mit Metas Coding-Agent Muse Code gebaut und ihr nächtlicher Kern lief auf Muse Wonder Full.",
   "models.technical": "Technische Details",

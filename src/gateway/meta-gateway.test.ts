@@ -22,7 +22,7 @@ function gateway(fetchFn: typeof fetch, logs: unknown[] = []) {
     baseUrl: "https://api.meta.ai/v1",
     sparkModel: "muse-spark-1.3",
     samModel: "sam-3.1",
-    imageModel: "muse-image-1.0",
+    imageModel: "muse-image-2.0",
     fetchFn,
     onLog: (e) => {
       logs.push(e);
@@ -45,7 +45,7 @@ describe("MetaGateway (contract, fake fetch)", () => {
       baseUrl: "https://api.meta.ai/v1",
       sparkModel: "muse-spark-1.3",
       samModel: "sam-3.1",
-      imageModel: "muse-image-1.0",
+      imageModel: "muse-image-2.0",
       fetchFn: hanging,
       timeoutMs: 20,
     });

@@ -1,6 +1,9 @@
 Compose these exact elements into one new photorealistic scene, keeping each element recognisable: {{PROMPT}}
 
 ---
+Superseded by `scene.v2` (PIN-296); kept for history, because stored
+scenes carry this version. It described the Muse Image 1 request.
+
 Prompt: scene.v1 (PIN-68, from the PIN-50 spike). The line above the
 rule is the verbatim final `input_text` of the compose request; the
 builder (`buildSceneResponsesBody` in `src/gateway/ports.ts`)

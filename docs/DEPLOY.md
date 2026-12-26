@@ -20,6 +20,13 @@ and hashes._
 | Env file | `apphosting.yaml` + `apphosting.dev.yaml` | `apphosting.yaml` + `apphosting.prod.yaml` |
 | Firestore / Storage | `eur3` / `moriacrew-pinned-dev.firebasestorage.app` | `eur3` / `moriacrew-pinned-prod.firebasestorage.app` |
 
+**Node.js:** version 24, set in two places that must agree, or the build
+fails: `engines.node` in `package.json`, and the backend's runtime
+(`nodejs24`; Firebase console → App Hosting → `pinned-web` → Settings, or a
+`PATCH` of `runtime.value` on the backend in the App Hosting API). The backend
+setting only counts from the next build, so change it right before merging the
+`engines.node` change, one environment at a time (PIN-294).
+
 App Hosting builds on push and **does not wait for CI**. Feature PRs
 merge into `dev`; prod changes only through a promotion PR into
 `main`, merged by Robin. The `Protect main` ruleset (SECURITY.md)

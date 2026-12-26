@@ -141,17 +141,14 @@ export interface ComposeSceneInput {
    * Remix (PIN-79, docs/11 section 5.7): the parent scene image as
    * a provider-fetchable ref (data: URL). When set, the builder
    * puts it FIRST with a base-scene label, then the NEW elements,
-   * then the instruction last. Stateless: no previous_response_id
-   * is ever sent, and the caller passes store=false for a remix.
-   * The final instruction template is unchanged, so the remix
-   * variant stays scene.v1 (documented in prompts/scene.v1.md).
+   * then the instruction last (prompts/scene.v2.md). Stateless: the
+   * images API keeps no history between requests.
    */
   parentSceneImageRef?: string;
   elements: ComposeSceneElement[];
   prompt: string;
-  /** Policy sceneSize / sceneStore / timeoutsMs.scene. */
+  /** Policy sceneSize / timeoutsMs.scene. */
   size: string;
-  store: boolean;
   timeoutMs: number;
   promptVersion: string;
   /** Policy elementLabelMaxChars: caps each element label in the request (PIN-155). */
@@ -365,38 +362,34 @@ export function classifyPortError(cause: unknown): {
   };
 }
 
-/** The base64 result of a populated image_generation_call item, else null. */
-function populatedImageResult(item: unknown): string | null {
-  if (typeof item !== "object" || item === null) return null;
-  const it = item as { type?: unknown; result?: unknown };
-  return it.type === "image_generation_call" &&
-    typeof it.result === "string" &&
-    it.result.length > 0
-    ? it.result
-    : null;
+/** The base64 image of one `data` row of an images reply, else null. */
+function populatedImage(row: unknown): string | null {
+  if (typeof row !== "object" || row === null) return null;
+  const { b64_json: image } = row as { b64_json?: unknown };
+  return typeof image === "string" && image.length > 0 ? image : null;
 }
 
 /**
- * Images a Responses `output` really holds (PIN-180): the billing
- * unit for Muse Image, which is priced per generated image.
+ * Images an images reply (`data`) really holds (PIN-180): the billing
+ * unit for Muse Image, which is priced per returned image.
  */
-export function generatedImageCount(output: unknown): number {
-  return (Array.isArray(output) ? output : []).filter((item) => populatedImageResult(item) !== null).length;
+export function generatedImageCount(data: unknown): number {
+  return (Array.isArray(data) ? data : []).filter((row) => populatedImage(row) !== null).length;
 }
 
 /**
- * Scene refusal mapping (PIN-61, docs/11 section 3): a compose call
- * that returns HTTP 200 with no populated image_generation_call
- * item is a provider refusal, not an error. The PIN-54 SceneComposer
- * Meta adapter feeds `response.output` through this.
+ * Scene reply mapping (PIN-61, PIN-296): the first image in the
+ * reply's `data`. Muse Image 2 reports a refusal as HTTP 400
+ * `content_policy_violation` (classifyPortError maps it to
+ * `refused`); a 200 without an image is treated as a refusal too,
+ * never as an error.
  */
 export function sceneImageOutcome(
-  output: unknown,
+  data: unknown,
 ): PortOutcome<{ imageBase64: string }> {
-  const items = Array.isArray(output) ? output : [];
-  for (const item of items) {
-    const result = populatedImageResult(item);
-    if (result) return { status: "ready", value: { imageBase64: result } };
+  for (const row of Array.isArray(data) ? data : []) {
+    const image = populatedImage(row);
+    if (image) return { status: "ready", value: { imageBase64: image } };
   }
   return {
     status: "refused",
@@ -406,31 +399,39 @@ export function sceneImageOutcome(
 }
 
 /**
- * prompts/scene.v1.md final-instruction text (the part above its
- * rule): the fixed prefix with the user's prompt substituted into
- * the {{PROMPT}} slot. Ported verbatim from the PIN-50 spike
- * (scripts/studio-spike.mjs composeScene).
+ * prompts/scene.v2.md last line (the part above its rule): the fixed
+ * prefix with the user's prompt substituted into the {{PROMPT}} slot.
  */
 const SCENE_TEMPLATE =
   "Compose these exact elements into one new photorealistic scene, keeping each element recognisable: {{PROMPT}}";
 
+/**
+ * `@Image3` in a prompt is how Muse Image 2 is told which attached
+ * picture is meant, and every mention counts toward its image limit.
+ * Only the builder may write one: in text a person typed (idea, pin
+ * name, display name) the `@` is dropped (PIN-296).
+ */
+function withoutImageTags(value: string): string {
+  return value.replace(/@+(?=\s*image\s*\d)/gi, "");
+}
+
 export function scenePromptText(prompt: string): string {
   // Replacer function: a string replacement would interpret $$/$&
   // sequences in the user's prompt as substitution patterns.
-  return SCENE_TEMPLATE.replace("{{PROMPT}}", () => prompt.trim());
+  return SCENE_TEMPLATE.replace("{{PROMPT}}", () => withoutImageTags(prompt.trim()));
 }
 
 const FROM_MAX = 40;
 
 function oneLine(value: string, max: number): string {
-  return value.replace(/\s+/g, " ").trim().slice(0, max);
+  return withoutImageTags(value.replace(/\s+/g, " ").trim()).slice(0, max);
 }
 
 /**
- * "Element N (from X): label" binding text shown immediately before
- * the element's image (docs/11 section 5.6). The distinguishing
- * description follows the label when it adds information, matching
- * the spike, which labelled with the description.
+ * "Element N (from X): label" text for one attached picture (docs/11
+ * section 5.6); the builder puts the picture's `@ImageN` tag in front.
+ * The distinguishing description follows the label when it adds
+ * information, matching the spike, which labelled with the description.
  */
 export function sceneElementLabel(
   element: ComposeSceneElement,
@@ -730,43 +731,40 @@ export function normalizeTranscript(raw: unknown, maxChars: number): string {
   return [...text].slice(0, Math.max(0, maxChars)).join("");
 }
 
-export type SceneContentPart =
-  | { type: "input_text"; text: string }
-  | { type: "input_image"; image_url: string };
-
 /**
- * Documented /v1/responses compose body (PIN-68, from the PIN-50
- * spike): ONLY {model, store, input, tools}; the single tool is
- * {type:"image_generation", size} — no undocumented keys anywhere.
+ * Documented `/v1/images/edits` JSON body (PIN-296): ONLY {model,
+ * prompt, images, size}. The endpoint has no `store` field, rejects
+ * undeclared keys with HTTP 400, and answers one base64 WebP by
+ * default, so nothing else is sent.
  */
-export interface SceneResponsesBody {
+export interface SceneEditBody {
   model: string;
-  store: boolean;
-  input: [{ role: "user"; content: SceneContentPart[] }];
-  tools: [{ type: "image_generation"; size: string }];
+  prompt: string;
+  images: { image_url: string }[];
+  size: string;
 }
 
 const SCENE_SIZE = /^\d+x\d+$/;
 
 /**
- * Base-scene binding text shown immediately before the parent
- * scene image in a remix (PIN-79, docs/11 section 5.7) — the
- * remix twin of sceneElementLabel. Part of scene.v1.
+ * Text for the parent scene of a remix (PIN-79, docs/11 section 5.7),
+ * the twin of sceneElementLabel. Part of scene.v2.
  */
 export const PARENT_SCENE_LABEL =
-  "Base scene: keep this exact scene recognisable and compose the new elements into it:";
+  "Base scene: keep this exact scene recognisable and compose the new elements into it.";
 
 /**
- * Build the compose request body: one user message whose content is
- * [label, image] per element in order, then the scene prompt LAST.
- * Invalid caller input is a failed/bad_prompt outcome, never a throw
- * (same contract as buildSegmentPromptText).
+ * Build the compose request body (prompts/scene.v2.md): the pictures in
+ * order, and one prompt that names each of them once by its `@ImageN`
+ * tag, with the scene instruction LAST. A remix puts its parent scene
+ * first. Invalid caller input is a failed/bad_prompt outcome, never a
+ * throw (same contract as buildSegmentPromptText).
  */
-export function buildSceneResponsesBody(
+export function buildSceneEditBody(
   input: ComposeSceneInput,
   imageModel: string,
-): PortOutcome<SceneResponsesBody> {
-  const bad = (message: string): PortOutcome<SceneResponsesBody> => ({
+): PortOutcome<SceneEditBody> {
+  const bad = (message: string): PortOutcome<SceneEditBody> => ({
     status: "failed",
     errorCode: "bad_prompt",
     message,
@@ -777,13 +775,17 @@ export function buildSceneResponsesBody(
   if (!SCENE_SIZE.test(input.size)) {
     return bad(`Scene size must look like "1024x1536", got "${input.size}".`);
   }
-  const content: SceneContentPart[] = [];
+  const images: SceneEditBody["images"] = [];
+  const lines: string[] = [];
+  const attach = (imageUrl: string, text: string) => {
+    images.push({ image_url: imageUrl });
+    lines.push(`@Image${images.length} - ${text}`);
+  };
   if (input.parentSceneImageRef !== undefined) {
     if (!input.parentSceneImageRef.trim()) {
       return bad("A remix needs the parent scene image.");
     }
-    content.push({ type: "input_text", text: PARENT_SCENE_LABEL });
-    content.push({ type: "input_image", image_url: input.parentSceneImageRef });
+    attach(input.parentSceneImageRef, PARENT_SCENE_LABEL);
   }
   for (let i = 0; i < input.elements.length; i += 1) {
     const element = input.elements[i];
@@ -791,17 +793,11 @@ export function buildSceneResponsesBody(
     if (!element.imageRef.trim()) {
       return bad(`Element ${i + 1} has no scene input image.`);
     }
-    content.push({ type: "input_text", text: sceneElementLabel(element, i, input.labelMaxChars) });
-    content.push({ type: "input_image", image_url: element.imageRef });
+    attach(element.imageRef, sceneElementLabel(element, i, input.labelMaxChars));
   }
-  content.push({ type: "input_text", text: scenePromptText(input.prompt) });
+  lines.push(scenePromptText(input.prompt));
   return {
     status: "ready",
-    value: {
-      model: imageModel,
-      store: input.store,
-      input: [{ role: "user", content }],
-      tools: [{ type: "image_generation", size: input.size }],
-    },
+    value: { model: imageModel, prompt: lines.join("\n"), images, size: input.size },
   };
 }
