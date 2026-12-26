@@ -7,8 +7,9 @@
  * `POST /v1/webhook_endpoints` API deliver snapshot events (the
  * full resource in `data.object`; in the newer event-destination
  * API the same choice is `event_payload=snapshot`), which is
- * what the PIN-150 handler parses. The endpoint's `api_version`
- * is pinned in lockstep with the SDK in `src/config.ts`.
+ * what the PIN-150 handler parses. A NEW endpoint gets the
+ * `api_version` pinned in `src/config.ts`; an existing one keeps
+ * the version it was created with (docs/15, "API version").
  */
 import { STRIPE_WEBHOOK_EVENT_TYPES } from "../server/stripe-webhook";
 

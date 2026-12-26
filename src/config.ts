@@ -201,9 +201,11 @@ function parseHttpsUrl(value: string | undefined): string | null {
 /**
  * The one place the Stripe API version is pinned (PIN-149).
  * Matches the bundled stripe SDK's ApiVersion; a config test
- * fails if an SDK bump moves it without this following.
+ * fails if an SDK bump moves it without this following. The two
+ * registered webhook endpoints render events at their own, older
+ * version of the same major release (docs/15, "API version").
  */
-export const STRIPE_API_VERSION = "2026-10-28.endive" as const;
+export const STRIPE_API_VERSION = "2026-12-16.endive" as const;
 
 function nonEmpty(value: string | undefined): string | null {
   const trimmed = value?.trim();

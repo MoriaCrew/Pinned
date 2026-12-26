@@ -76,8 +76,8 @@ back faster in the console (`DEPLOY.md` §8, "Bad release").
 - A secret, key, login, console, billing, DNS, IAM or repository setting has to change. The
   Node runtime is one: the backend setting in the Firebase console and `engines.node` must
   move together.
-- The Stripe SDK or the pinned Stripe API version. Billing is live and only a real purchase
-  proves it works.
+- The Stripe SDK or the pinned Stripe API version. Billing is live and only a purchase
+  proves it works ([`15-board-plus.md`](15-board-plus.md), "API version").
 - Personal data would be handled on new terms: a model outside Standard mode, a `*-contributor`
   model, or an endpoint without the storage options used today ([`19-meta-models.md`](19-meta-models.md)).
 - A higher list price per unit, or a raised budget, limit or quota.
