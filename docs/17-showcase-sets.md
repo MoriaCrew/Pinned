@@ -391,7 +391,9 @@ Metadata: write one XMP packet holding only the IPTC marker for media
 made by a trained model. Muse Image writes the same marker into its own
 output. Nothing else: no EXIF, no IPTC block, no other XMP. With sharp,
 `.webp(...).withXmp(packet)` does this, because sharp drops the input's
-metadata by default. The packet:
+metadata by default. The app writes the same packet on AI scene
+previews (`src/server/ai-marker.ts`); `web.test.mjs` checks that the
+two match. The packet:
 
 ```xml
 <?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>

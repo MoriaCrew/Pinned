@@ -31,6 +31,7 @@ import type {
   Element,
   Scene,
   SceneJob,
+  SceneKind,
 } from "../domain/board";
 import { isHeldRef } from "../domain/board";
 import { isLiveBoard, type BoardRepository } from "../domain/board-repository";
@@ -41,6 +42,7 @@ import type { ComposeSceneElement, SceneComposer } from "../gateway/ports";
 import type { MessageKey } from "../i18n";
 import { englishText, userMessage, type UserMessage } from "../i18n/user-message";
 import type { Policy } from "../policy/policy";
+import { AI_XMP_PACKET } from "./ai-marker";
 import {
   assertDerivativeRef,
   type DerivativeStore,
@@ -187,25 +189,30 @@ export function buildScenePreviewRef(boardId: string, sceneId: string): string {
 /**
  * Phone-sized strip preview (PIN-133): long side at most
  * Policy.scenePreviewMaxPx (never enlarged), WebP at
- * Policy.scenePreviewQuality. The same image and Policy give the
- * same bytes, so two writers of one preview race harmlessly.
+ * Policy.scenePreviewQuality. The same image, Policy and kind give
+ * the same bytes, so two writers of one preview race harmlessly.
+ * Re-encoding drops the image's metadata, so an AI scene gets the
+ * AI-origin marker again (PIN-301); a collage is not made by a model
+ * and never carries it.
  */
-export async function renderScenePreview(bytes: Buffer, policy: Policy): Promise<Buffer> {
+export async function renderScenePreview(bytes: Buffer, policy: Policy, kind: SceneKind): Promise<Buffer> {
   const max = policy.scenePreviewMaxPx;
-  return sharp(bytes, { failOn: "error" })
+  const preview = sharp(bytes, { failOn: "error" })
     .resize({ width: max, height: max, fit: "inside", withoutEnlargement: true })
-    .webp({ quality: policy.scenePreviewQuality })
-    .toBuffer();
+    .webp({ quality: policy.scenePreviewQuality });
+  return (kind === "ai" ? preview.withXmp(AI_XMP_PACKET) : preview).toBuffer();
 }
 
 /**
  * Store-time preview, best-effort: a preview failure never fails a
  * good scene (the image route makes it on first request instead).
+ * `kind` is passed, not read from the job: the collage lane sets
+ * `job.kind` later, and an absent kind means an AI scene.
  * Logs the scene id only — no ref, URL or env.
  */
-async function storeScenePreview(deps: SceneJobDeps, job: SceneJob, bytes: Buffer): Promise<void> {
+async function storeScenePreview(deps: SceneJobDeps, job: SceneJob, bytes: Buffer, kind: SceneKind): Promise<void> {
   try {
-    const preview = await renderScenePreview(bytes, deps.policy);
+    const preview = await renderScenePreview(bytes, deps.policy, kind);
     await deps.store.put(buildScenePreviewRef(job.boardId, job.id), preview, "image/webp");
   } catch (error) {
     console.error("Scene preview failed; the image route will make it.", {
@@ -713,7 +720,7 @@ async function finishCollage(
   const imageRef = buildSceneImageRef(job.boardId, job.id, "png");
   await deps.store.put(imageRef, png, "image/png");
   Object.assign(job, await storedImageSize(png));
-  await storeScenePreview(deps, job, png);
+  await storeScenePreview(deps, job, png, "collage");
   job.status = "ready";
   job.kind = "collage";
   job.collageReason = reason;
@@ -888,7 +895,7 @@ export async function runSceneJob(
     job.kind = "ai";
     job.imageRef = imageRef;
     Object.assign(job, await storedImageSize(bytes));
-    await storeScenePreview(deps, job, bytes);
+    await storeScenePreview(deps, job, bytes, "ai");
     // Muse Image list price: a flat per-image estimate (PIN-180);
     // the provider dashboard is authoritative.
     job.costUsd = MUSE_IMAGE_USD_PER_IMAGE;

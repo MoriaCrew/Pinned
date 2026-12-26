@@ -18,6 +18,7 @@ import {
   type Policy,
   type PolicyOverrides,
 } from "../policy/policy";
+import { AI_XMP_PACKET, IPTC_AI_SOURCE } from "./ai-marker";
 import {
   deleteScene,
   getSceneView,
@@ -1237,5 +1238,75 @@ describe("scene previews (PIN-133)", () => {
     expect(await preview(h, ok.id, "board-2")).toBeNull();
     expect(await preview(h, "missing")).toBeNull();
     for (const job of [ok, hidden, deleted]) expect(await h.store.get(buildScenePreviewRef("board-1", job.id))).toBeNull();
+  });
+});
+
+describe("the AI-origin marker on scene previews (PIN-301)", () => {
+  const OTHER_XMP =
+    '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:creator>someone</dc:creator></rdf:Description></rdf:RDF></x:xmpmeta>';
+  const picture = () => sharp({ create: { width: 64, height: 96, channels: 4, background: "#1ea0c8" } });
+  /** A harness whose composer returns an image with EXIF, an ICC profile and other XMP, and whose cut-out decodes. */
+  const markerHarness = async () => {
+    const h = await makeHarness();
+    const full = await picture().withExif({ IFD0: { Copyright: "someone" } }).withXmp(OTHER_XMP).withIccProfile("srgb").png().toBuffer();
+    h.setBehavior({ kind: "image", base64: full.toString("base64") });
+    await h.store.put("elements/boards/board-1/el1/cutout.png", await picture().png().toBuffer(), "image/png");
+    return h;
+  };
+  const start = (h: Harness, collageMode = false) =>
+    startSceneJob({ boardId: "board-1", participantId: "p1", elementIds: ["el1"], prompt: "picnic" }, { ...h.deps, collageMode });
+  const stored = async (h: Harness, id: string) => (await h.store.get(buildScenePreviewRef("board-1", id)))!;
+  const served = async (h: Harness, id: string) => (await resolveSceneImage("board-1", id, h.api, "preview"))!;
+  const metadata = async (bytes: Buffer) => {
+    const { format, exif, iptc, icc, xmp } = await sharp(bytes).metadata();
+    return { format, exif, iptc, icc, xmp: xmp?.toString("utf8") };
+  };
+  const NOTHING = { format: "webp", exif: undefined, iptc: undefined, icc: undefined, xmp: undefined };
+  const MARKER_ONLY = { ...NOTHING, xmp: AI_XMP_PACKET };
+
+  it("an AI scene's preview carries the marker and no other metadata", async () => {
+    const h = await markerHarness();
+    const job = await start(h);
+    expect(job.kind).toBe("ai");
+    expect(AI_XMP_PACKET).toContain(`<Iptc4xmpExt:DigitalSourceType>${IPTC_AI_SOURCE}</Iptc4xmpExt:DigitalSourceType>`);
+    expect(await metadata(await stored(h, job.id))).toEqual(MARKER_ONLY);
+  });
+
+  it("a collage's preview carries no metadata, stored or made on first request", async () => {
+    const h = await markerHarness();
+    const job = await start(h, true);
+    expect(job.kind).toBe("collage");
+    expect(await metadata(await stored(h, job.id))).toEqual(NOTHING);
+    await h.store.delete(buildScenePreviewRef("board-1", job.id));
+    expect(await metadata((await served(h, job.id)).bytes)).toEqual(NOTHING);
+    expect(await metadata(await stored(h, job.id))).toEqual(NOTHING);
+  });
+
+  it("a preview made on first request is marked, also for an older scene with no recorded kind", async () => {
+    const h = await markerHarness();
+    const job = await start(h);
+    const { kind: _kind, ...older } = (await h.boards.getScene(job.id))!;
+    await h.boards.putScene(older);
+    expect((await h.boards.getScene(job.id))?.kind).toBeUndefined();
+    await h.store.delete(buildScenePreviewRef("board-1", job.id));
+    expect(await metadata((await served(h, job.id)).bytes)).toEqual(MARKER_ONLY);
+  });
+
+  it("an AI preview stored without the marker is made again once; a collage's is left alone", async () => {
+    const h = await markerHarness();
+    const [ai, collage] = [await start(h), await start(h, true)];
+    const plain = await picture().webp().toBuffer(); // as stored before PIN-301
+    for (const job of [ai, collage]) await h.store.put(buildScenePreviewRef("board-1", job.id), plain, "image/webp");
+    const puts = vi.spyOn(h.store, "put");
+    const first = await served(h, ai.id);
+    expect(await metadata(first.bytes)).toEqual(MARKER_ONLY);
+    expect(await served(h, ai.id)).toEqual(first);
+    expect((await served(h, collage.id)).bytes).toEqual(plain);
+    expect(puts.mock.calls.map(([ref]) => ref)).toEqual([buildScenePreviewRef("board-1", ai.id)]);
+    // With its full image gone, an unmarked preview is still served.
+    await h.store.put(buildScenePreviewRef("board-1", ai.id), plain, "image/webp");
+    await h.store.delete(ai.imageRef!);
+    expect((await served(h, ai.id)).bytes).toEqual(plain);
+    vi.restoreAllMocks();
   });
 });
