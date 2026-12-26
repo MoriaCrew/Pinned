@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { getConfig } from "./src/config";
 import { firebaseAuthProxyRewrites } from "./src/domain/auth-proxy";
+import { isPublicDeployment } from "./src/domain/search-indexing";
 import { securityHeaders } from "./src/domain/security-headers";
 import { parsePolicyOverridesJson, resolvePolicy } from "./src/policy/policy";
 
@@ -39,9 +40,17 @@ const nextConfig: NextConfig = {
   // life is Policy.hstsMaxAgeDays; headers are computed at build, so
   // POLICY_OVERRIDES_JSON must be BUILD-available to change it.
   async headers() {
-    const policy = resolvePolicy(parsePolicyOverridesJson(getConfig().policyOverridesJson));
+    const cfg = getConfig();
+    const policy = resolvePolicy(parsePolicyOverridesJson(cfg.policyOverridesJson));
+    const headers = securityHeaders({ hstsMaxAgeDays: policy.hstsMaxAgeDays });
+    // Crawlers need access to read noindex, including on already indexed dev pages.
+    const noindex = { key: "X-Robots-Tag", value: "noindex" };
+    if (!isPublicDeployment(cfg.firebaseProjectId)) {
+      return [{ source: "/:path*", headers: [...headers, noindex] }];
+    }
     return [
-      { source: "/:path*", headers: securityHeaders({ hstsMaxAgeDays: policy.hstsMaxAgeDays }) },
+      { source: "/:path*", headers },
+      { source: "/:section(g|new|me|api|billing|lab|__)/:path*", headers: [noindex] },
     ];
   },
 };
