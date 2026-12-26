@@ -203,6 +203,29 @@ sign in with Google and open My boards; open the board link in a
 private window (link preview shows the latest scene); delete an
 element; delete the throwaway board.
 
+### Search indexing (PIN-303)
+
+Keep `FIREBASE_PROJECT_ID` available at build and runtime. Next builds
+the headers, robots file and sitemap per deployment. Only the production
+project publishes a sitemap. Page metadata uses the same project check
+at request time. Verify both hostnames on dev, including the default
+`hosted.app` address.
+
+- **Dev** — Expect `X-Robots-Tag: noindex` on every path, no canonical
+  on the landing or walkthrough, no sitemap line in `/robots.txt` and
+  a 404 for `/sitemap.xml`. Allow crawling so Google can read noindex.
+- **Production** — Check that `/` and each `?set=` variant point to
+  `https://pinneds.com/` and `/models` points to
+  `https://pinneds.com/models`. Neither public page should carry noindex.
+  Check that `/new` and `/api/health` still return noindex. A robots
+  directive cannot enforce access control.
+- **Search Console** — After promotion, check that `/robots.txt` names
+  `https://pinneds.com/sitemap.xml` and its XML lists only the two
+  production canonicals above. Submit that sitemap to the domain property.
+  Review the selected canonicals and dev exclusions after recrawl.
+  Keep the allowlist in `src/domain/search-indexing.ts` independent of
+  board data and request hosts. Never submit a board link for inspection.
+
 ## 6. After the first promotion
 
 1. **TTL on AI call logs** (rows carry `expireAtTs`, docs/16):
