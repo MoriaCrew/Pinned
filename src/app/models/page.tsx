@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { getConfig } from "../../config";
+import { isPublicDeployment, PUBLIC_PAGES } from "../../domain/search-indexing";
 import { LOCALES, t, tf, type Locale, type MessageKey } from "../../i18n";
 import { getLocale } from "../../i18n/server";
 import { ButtonLink, Icon, Tag, Wordmark, type IconName } from "../../ui";
@@ -15,6 +17,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: tf(locale, "legal.pageTitle", { title: t(locale, "models.pageTitle") }),
     description: t(locale, "models.lead"),
+    ...(isPublicDeployment(getConfig().firebaseProjectId)
+      ? { alternates: { canonical: PUBLIC_PAGES.models } }
+      : {}),
   };
 }
 

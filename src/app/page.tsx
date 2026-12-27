@@ -1,9 +1,11 @@
+import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import { getConfig } from "../config";
 import { BOARD_DELETED_PARAM, isBoardDeletedFlag } from "../domain/board-delete-ui";
 import { DEMO_NOTICE_PARAM, parseDemoNotice } from "../domain/demo-ui";
 import { landingSecondary } from "../domain/landing-actions";
 import { anotherLandingSet, pickLandingSet } from "../domain/landing-sets";
+import { isPublicDeployment, PUBLIC_PAGES } from "../domain/search-indexing";
 import { t, tCount, tf, type Locale } from "../i18n";
 import { getLocale } from "../i18n/server";
 import { getPolicy } from "../policy/server";
@@ -19,6 +21,13 @@ import { BoardDeletedNotice } from "./me/BoardDeletedNotice";
 // is drawn per request (PIN-175); render per request so neither needs
 // a rebuild.
 export const dynamic = "force-dynamic";
+
+// Keep the canonical on this page only. The root layout also wraps boards.
+export function generateMetadata(): Metadata {
+  return isPublicDeployment(getConfig().firebaseProjectId)
+    ? { alternates: { canonical: PUBLIC_PAGES.home } }
+    : {};
+}
 
 // Landing. Board creation is live (PIN-66): Start goes to /new.
 // "See a board" is a same-origin form post to /api/demo (PIN-251):
