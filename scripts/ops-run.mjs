@@ -3,9 +3,8 @@
  * Run a TypeScript operator script against the app's real server code
  * (PIN-272). The server modules are `server-only` and import each other
  * without extensions, so plain Node cannot load them; this bundles the
- * entry with esbuild (already in node_modules through vitest/vite)
- * under the `react-server` condition, which turns `server-only` into
- * its empty module, keeps node_modules external, and runs the result.
+ * entry with esbuild (a direct dev dependency), aliases `server-only`
+ * to its empty module, keeps node_modules external, and runs the result.
  *
  *   node scripts/ops-run.mjs scripts/report-ops.ts -- <script args>
  *
