@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { unstable_getResponseFromNextConfig } from "next/experimental/testing/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -89,15 +90,17 @@ describe("next.config headers (PIN-212)", () => {
   const byKey = (list: { key: string; value: string }[]) =>
     Object.fromEntries(list.map((header) => [header.key, header.value]));
 
-  it("applies one rule to every path", async () => {
-    const rules = (await (await configWith()).headers?.()) ?? [];
+  it("applies one rule to every path outside production", async () => {
+    const rules = (await (await configWith({ FIREBASE_PROJECT_ID: "demo-proj" })).headers?.()) ?? [];
     expect(rules).toHaveLength(1);
     expect(rules[0]?.source).toBe("/:path*");
   });
 
-  it("sends the five baseline headers", async () => {
-    const [rule] = (await (await configWith()).headers?.()) ?? [];
+  it("sends all five baseline headers plus noindex on dev", async () => {
+    const dev = await configWith({ FIREBASE_PROJECT_ID: "moriacrew-pinned-dev" });
+    const [rule] = (await dev.headers?.()) ?? [];
     expect(byKey(rule?.headers ?? [])).toEqual({
+      "X-Robots-Tag": "noindex",
       "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
       // SAMEORIGIN, not DENY: AUTH_SAME_ORIGIN=1 loads /__/auth/iframe in our own frame.
       "X-Frame-Options": "SAMEORIGIN",
@@ -107,6 +110,31 @@ describe("next.config headers (PIN-212)", () => {
       // Dictation needs the mic; Stripe Checkout is a redirect, not Payment Request.
       "Permissions-Policy": "camera=(), microphone=(self), geolocation=(), payment=()",
     });
+  });
+
+  it("excludes dev on both hosts and keeps public production pages indexable (PIN-303)", async () => {
+    async function robots(nextConfig: NextConfig, url: string) {
+      const response = await unstable_getResponseFromNextConfig({ nextConfig, url });
+      expect(response.headers.get("Referrer-Policy"), url).toBe("same-origin");
+      return response.headers.get("X-Robots-Tag");
+    }
+    const publicPaths = ["/", "/?set=cat", "/models", "/privacy", "/robots.txt", "/sitemap.xml"];
+    const dev = await configWith({ FIREBASE_PROJECT_ID: "moriacrew-pinned-dev" });
+    for (const path of publicPaths) {
+      expect(await robots(dev, "https://dev.pinneds.com" + path)).toBe("noindex");
+      expect(await robots(dev, "https://example.hosted.app" + path)).toBe("noindex");
+    }
+    const prod = await configWith({ FIREBASE_PROJECT_ID: "moriacrew-pinned-prod" });
+    for (const path of publicPaths) {
+      expect(await robots(prod, "https://pinneds.com" + path)).toBeNull();
+    }
+    const privatePaths = [
+      "/g/example", "/new", "/me/boards", "/me/pins", "/api/health",
+      "/billing/return", "/lab/ui", "/__/auth/handler",
+    ];
+    for (const path of privatePaths) {
+      expect(await robots(prod, "https://pinneds.com" + path)).toBe("noindex");
+    }
   });
 
   it("does not ask browsers to preload HSTS and sets no CSP yet", async () => {
