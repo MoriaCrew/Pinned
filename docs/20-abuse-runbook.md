@@ -119,6 +119,19 @@ six hours and tombstones what passed its deadline with no decision,
 Deciding before the deadline, either way, cancels it. The step summary
 shows counts only.
 
+**Check operator startup offline (PIN-306).** The runner uses the
+direct dev dependency `esbuild` and its platform binary. Install dev
+and optional dependencies before authentication, as the workflow does.
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+npm test -- scripts/ops-run.test.mjs
+```
+
+The test bundles and starts the real CLI without a command, project
+or credentials. It checks the usage message because a missing bundler
+also exits with code 2. No report is read or changed.
+
 **Reply to the reporter** when they left an email (the record's
 `email` line): the decision and the date, nothing else; never the
 board link. The app sends no mail itself.
