@@ -63,6 +63,12 @@ class FakeQuery {
   limit(n: number): FakeQuery {
     return new FakeQuery(this.db, this.prefix, this.filter, this.order, n);
   }
+  private projection?: string[];
+  select(...fields: string[]): FakeQuery {
+    this.db.projections.push(fields);
+    this.projection = fields;
+    return this;
+  }
   async get(): Promise<{ docs: FakeSnapshot[] }> {
     let rows = [...this.db.store.entries()]
       .filter(([path]) => path.startsWith(`${this.prefix}/`))
@@ -83,6 +89,8 @@ class FakeQuery {
         .sort((a, b) => (a[key] as number) - (b[key] as number));
     }
     if (this.max !== null) rows = rows.slice(0, this.max);
+    const fields = this.projection;
+    if (fields) rows = rows.map((row) => Object.fromEntries(fields.map((key) => [key, row[key]])));
     return { docs: rows.map((data) => new FakeSnapshot(data)) };
   }
   doc(id: string): FakeDocRef {
@@ -102,6 +110,7 @@ class FakeTransaction {
 
 class FakeFirestore {
   readonly store = new Map<string, Data>();
+  readonly projections: string[][] = [];
   private lock: Promise<unknown> = Promise.resolve();
 
   collection(name: string): FakeQuery {
@@ -128,6 +137,28 @@ function makeStore() {
 describeReportStoreContract("Firestore (fake)", () => makeStore().store);
 
 describe("FirestoreReportStore (PIN-269)", () => {
+  it("counts the same bounded batch as the writer, projecting only status and making no claims", async () => {
+    const { fake, store } = makeStore();
+    // Out of order, including a stale index key and an open evidence hold.
+    fake.store.set("reports/boundary", { status: "open", dueAt: 500 });
+    fake.store.set("reports/future", { status: "open", dueAt: 600 });
+    fake.store.set("reports/queued", { status: "open" });
+    fake.store.set("reports/due", { status: "open", dueAt: 400, reporterEmail: "test@example.invalid" });
+    fake.store.set("reports/stale", { status: "dismissed", dueAt: 200 });
+    fake.store.set("reports/held", {
+      status: "open", dueAt: 100, reason: "illegal", held: { storageHold: true },
+    });
+    const before = structuredClone(fake.store);
+    expect(await store.countOpenDue(500, 0)).toBe(0);
+    expect(fake.projections).toEqual([]);
+    for (const [batch, expected] of [[1, 1], [2, 1], [3, 2], [10, 2]]) {
+      expect(await store.countOpenDue(500, batch)).toBe(expected);
+      expect(await store.listOpenDue(500, batch)).toHaveLength(expected);
+    }
+    expect(fake.projections).toEqual([["status"], ["status"], ["status"], ["status"]]);
+    expect(fake.store).toEqual(before);
+  });
+
   it("mirrors deleteAt as the dueAt query key while open, and drops it on a decision", async () => {
     const { fake, store } = makeStore();
     await store.create({
