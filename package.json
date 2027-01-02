@@ -29,6 +29,7 @@
     "report:find-ref": "node scripts/find-report-ref.mjs",
     "upkeep:check": "node scripts/upkeep-check.mjs",
     "report:ops": "node scripts/ops-run.mjs scripts/report-ops.ts --",
+    "report:sweep": "node scripts/ops-run.mjs scripts/report-sweep.ts --",
     "billing:webhook-endpoint": "node scripts/ensure-stripe-webhook-endpoint.mjs"
   },
   "dependencies": {

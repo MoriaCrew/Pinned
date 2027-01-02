@@ -90,14 +90,24 @@ export class FirestoreReportStore implements ReportStore {
       .slice(0, limit);
   }
 
-  async listOpenDue(before: number, limit: number): Promise<ReportRecord[]> {
-    if (limit <= 0) return [];
-    const snap = await this.db
+  private dueQuery(before: number, limit: number) {
+    return this.db
       .collection(REPORTS)
       .where("dueAt", "<", before)
       .orderBy("dueAt")
-      .limit(limit)
-      .get();
+      .limit(limit);
+  }
+
+  /** Mirror listOpenDue's post-limit status check without fetching report contents. */
+  async countOpenDue(before: number, limit: number): Promise<number> {
+    if (limit <= 0) return 0;
+    const snap = await this.dueQuery(before, limit).select("status").get();
+    return snap.docs.filter((doc) => doc.data().status === "open").length;
+  }
+
+  async listOpenDue(before: number, limit: number): Promise<ReportRecord[]> {
+    if (limit <= 0) return [];
+    const snap = await this.dueQuery(before, limit).get();
     return snap.docs
       .map((doc) => fromData(doc.data()))
       .filter((record): record is ReportRecord => record !== null && record.status === "open");

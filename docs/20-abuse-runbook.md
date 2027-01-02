@@ -132,6 +132,29 @@ The test bundles and starts the real CLI without a command, project
 or credentials. It checks the usage message because a missing bundler
 also exits with code 2. No report is read or changed.
 
+**Preview the next batch (PIN-311).** The separate `report:sweep`
+command only counts. The GitHub schedule and `report:ops sweep` still
+handle timed takedowns. For a credential-free check, run
+`npm test -- scripts/ops-run.test.mjs src/server/report-sweep.test.ts src/server/firestore-report-store.test.ts`.
+The tests use synthetic records or a disabled batch and never need a
+live project.
+
+For an authorized read with read-only ADC, use
+`npm run -s report:sweep -- --project <project> --bucket <project>.firebasestorage.app`.
+Both arguments are required. Only the two Pinneds projects and their
+matching buckets are accepted. Omit the mode or pass `--mode dry-run`.
+The bucket is checked locally. No Storage client is opened.
+
+The `report.sweep.dry_run` JSON line reports the environment, whether
+the batch is disabled, and the number due in the next batch. This is
+the same oldest-first deadline query as the writer, limited by
+`Policy.report.sweepBatch`, with only status projected. The preview
+honors the environment Policy override. The existing operator uses
+the default batch unless given `--batch`. Compare like batches.
+Zero disables the query. A preview never claims reports, changes
+holds or counts as a successful scheduled takedown. Exit 2 means
+invalid arguments or configuration. Exit 1 means the read failed.
+
 **Reply to the reporter** when they left an email (the record's
 `email` line): the decision and the date, nothing else; never the
 board link. The app sends no mail itself.
